@@ -1,7 +1,7 @@
 """
-Foresight — Detections API Tests
-===================================
-Tests for detection CRUD endpoints.
+Foresight — Trends API Tests
+=============================
+Tests for trend CRUD endpoints.
 """
 
 import pytest
@@ -9,43 +9,43 @@ import pytest_asyncio
 
 
 @pytest.mark.asyncio
-async def test_list_detections_requires_auth(client):
-    """Detections endpoint requires authentication."""
-    resp = await client.get("/api/v1/detections/")
-    assert resp.status_code == 403  # No auth header
+async def test_list_trends_requires_auth(client):
+    """Trends endpoint requires authentication."""
+    resp = await client.get("/api/trends/")
+    assert resp.status_code == 401  # No auth header
 
 
 @pytest.mark.asyncio
-async def test_list_detections_empty(client, auth_headers):
-    """Empty detection list returns proper structure."""
-    resp = await client.get("/api/v1/detections/", headers=auth_headers)
+async def test_list_trends_empty(client, auth_headers):
+    """Empty trend list returns proper structure."""
+    resp = await client.get("/api/trends/", headers=auth_headers)
     assert resp.status_code == 200
     data = resp.json()
-    assert data["detections"] == []
+    assert data["trends"] == []
     assert data["total"] == 0
 
 
 @pytest.mark.asyncio
-async def test_get_detection_not_found(client, auth_headers):
-    """Getting non-existent detection returns 404."""
+async def test_get_trend_not_found(client, auth_headers):
+    """Getting non-existent trend returns 404."""
     resp = await client.get(
-        "/api/v1/detections/00000000-0000-0000-0000-000000000000",
+        "/api/trends/00000000-0000-0000-0000-000000000000",
         headers=auth_headers,
     )
     assert resp.status_code == 404
 
 
 @pytest.mark.asyncio
-async def test_get_detection_invalid_id(client, auth_headers):
+async def test_get_trend_invalid_id(client, auth_headers):
     """Invalid UUID format returns 400."""
-    resp = await client.get("/api/v1/detections/not-a-uuid", headers=auth_headers)
+    resp = await client.get("/api/trends/not-a-uuid", headers=auth_headers)
     assert resp.status_code == 400
 
 
 @pytest.mark.asyncio
-async def test_stage_summary(client, auth_headers):
+async def test_trend_stage_summary(client, auth_headers):
     """Stage summary returns all stages with counts."""
-    resp = await client.get("/api/v1/detections/stages/summary", headers=auth_headers)
+    resp = await client.get("/api/trends/stages/summary", headers=auth_headers)
     assert resp.status_code == 200
     data = resp.json()
     assert "stages" in data
@@ -56,13 +56,25 @@ async def test_stage_summary(client, auth_headers):
 
 
 @pytest.mark.asyncio
-async def test_run_pipeline_empty(client, auth_headers):
-    """Running pipeline with no signals returns zero detections."""
+async def test_run_trend_pipeline_empty(client, auth_headers):
+    """Running pipeline with no signals returns zero trends."""
     resp = await client.post(
-        "/api/v1/detections/run-pipeline?window_hours=24",
+        "/api/trends/run-pipeline?window_hours=24",
         headers=auth_headers,
     )
     assert resp.status_code == 200
     data = resp.json()
     assert data["status"] == "completed"
-    assert data["detections_created"] == 0
+    assert data["trends_created"] == 0
+
+
+@pytest.mark.asyncio
+async def test_trend_stubs_501(client, auth_headers):
+    """Route stubs return 501 not implemented."""
+    for path in ["forecast", "propagation", "anomalies"]:
+        resp = await client.get(
+            f"/api/trends/00000000-0000-0000-0000-000000000000/{path}",
+            headers=auth_headers
+        )
+        assert resp.status_code == 501
+        assert resp.json()["status"] == "not_implemented"

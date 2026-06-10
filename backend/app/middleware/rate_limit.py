@@ -33,7 +33,7 @@ RATE_LIMITS = {
 WINDOW_SECONDS = 60  # 1 minute window
 
 # Paths exempt from rate limiting
-EXEMPT_PATHS = {"/health", "/docs", "/redoc", "/openapi.json", "/metrics", "/"}
+EXEMPT_PATHS = {"/health", "/api/health", "/health/detailed", "/api/health/detailed", "/docs", "/redoc", "/openapi.json", "/metrics", "/"}
 
 
 class RateLimitMiddleware(BaseHTTPMiddleware):

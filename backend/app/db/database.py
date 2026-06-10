@@ -28,10 +28,11 @@ logger = logging.getLogger("foresight.db")
 # Direct PostgreSQL connection via Supabase Supavisor pooler
 # Project: fvrzkwfmtbfipnlrvlwq | Region: ap-northeast-1
 # Format: postgresql+asyncpg://postgres.[project-id]:[password]@[region].pooler.supabase.com:6543/postgres
-DATABASE_URL = os.getenv(
-    "DATABASE_URL",
-    "postgresql+asyncpg://postgres.fvrzkwfmtbfipnlrvlwq:YOUR-PASSWORD@aws-1-ap-northeast-1.pooler.supabase.com:6543/postgres",
-)
+DATABASE_URL = os.environ.get("DATABASE_URL")
+if not DATABASE_URL:
+    raise RuntimeError(
+        "DATABASE_URL environment variable not set"
+    )
 
 # Pool tuned for Supabase free tier (max 60 connections via pooler)
 # - pool_size=5: conservative for free tier
@@ -41,13 +42,19 @@ DATABASE_URL = os.getenv(
 POOL_SIZE = int(os.getenv("DATABASE_POOL_SIZE", "5"))
 MAX_OVERFLOW = int(os.getenv("DATABASE_MAX_OVERFLOW", "5"))
 
+engine_kwargs = {
+    "pool_pre_ping": True,
+    "pool_recycle": 300,
+    "echo": False,
+}
+
+if DATABASE_URL.startswith("postgresql") or DATABASE_URL.startswith("postgres"):
+    engine_kwargs["pool_size"] = POOL_SIZE
+    engine_kwargs["max_overflow"] = MAX_OVERFLOW
+
 engine = create_async_engine(
     DATABASE_URL,
-    pool_size=POOL_SIZE,
-    max_overflow=MAX_OVERFLOW,
-    pool_pre_ping=True,
-    pool_recycle=300,
-    echo=False,
+    **engine_kwargs
 )
 
 # Session factory

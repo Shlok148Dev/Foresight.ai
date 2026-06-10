@@ -88,16 +88,17 @@ async def log_requests(request, call_next):
 
 
 # ── Routes ──
-app.include_router(auth_router, prefix="/api/v1")
-app.include_router(signals_router, prefix="/api/v1")
-app.include_router(detections_router, prefix="/api/v1")
-app.include_router(search_router, prefix="/api/v1")
+app.include_router(auth_router, prefix="/api")
+app.include_router(signals_router, prefix="/api")
+app.include_router(detections_router, prefix="/api")
+app.include_router(search_router, prefix="/api")
 app.include_router(ws_router)  # WebSocket: /ws/signals, /ws/trends
 app.include_router(monitoring_router)
 app.middleware("http")(metrics_middleware)
 
 
 @app.get("/health", tags=["system"])
+@app.get("/api/health", tags=["system"])
 async def health():
     return {"status": "healthy", "version": "0.3.0", "timestamp": datetime.utcnow().isoformat() + "Z"}
 

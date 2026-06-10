@@ -25,6 +25,7 @@ class TestRateLimitConfig:
 
     def test_exempt_paths_include_health(self):
         assert "/health" in EXEMPT_PATHS
+        assert "/api/health" in EXEMPT_PATHS
         assert "/docs" in EXEMPT_PATHS
         assert "/" in EXEMPT_PATHS
 
@@ -32,7 +33,7 @@ class TestRateLimitConfig:
 @pytest.mark.asyncio
 async def test_rate_limit_headers_present(client, auth_headers):
     """API responses should include rate limit headers."""
-    resp = await client.get("/api/v1/signals/", headers=auth_headers)
+    resp = await client.get("/api/signals/", headers=auth_headers)
     # Rate limit headers should be present (may not be exact values in test)
     assert resp.status_code in [200, 429]
 
@@ -44,3 +45,5 @@ async def test_health_not_rate_limited(client):
     for _ in range(10):
         resp = await client.get("/health")
         assert resp.status_code == 200
+        resp_api = await client.get("/api/health")
+        assert resp_api.status_code == 200

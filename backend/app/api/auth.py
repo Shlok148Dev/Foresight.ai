@@ -48,3 +48,11 @@ async def get_profile(user: User = Depends(get_current_user)):
         is_active=user.is_active, is_verified=user.is_verified,
         created_at=user.created_at.isoformat(),
     )
+
+
+@router.post("/logout")
+async def logout(user: User = Depends(get_current_user)):
+    """Logout current user by clearing their session in Redis."""
+    from app.cache.redis_cache import cache_delete
+    await cache_delete(f"refresh_token:{user.id}")
+    return {"message": "logged out successfully"}

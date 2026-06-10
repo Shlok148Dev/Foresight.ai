@@ -57,7 +57,7 @@ async def client(db_session):
 @pytest_asyncio.fixture
 async def auth_headers(client):
     """Register a test user and return auth headers."""
-    resp = await client.post("/api/v1/auth/register", json={
+    resp = await client.post("/api/auth/register", json={
         "email": "test@foresight.ai",
         "username": "testuser",
         "password": "TestPass123!",

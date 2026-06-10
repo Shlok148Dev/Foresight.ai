@@ -7,7 +7,7 @@
 import axios from "axios";
 
 const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api";
 
 export const api = axios.create({
   baseURL: API_BASE,
@@ -75,14 +75,14 @@ export const detectionsApi = {
     stage?: string;
     min_confidence?: number;
     sort_by?: string;
-  }) => api.get("/detections/", { params }),
+  }) => api.get("/trends/", { params }),
 
-  get: (id: string) => api.get(`/detections/${id}`),
+  get: (id: string) => api.get(`/trends/${id}`),
 
   runPipeline: (windowHours?: number) =>
-    api.post(`/detections/run-pipeline?window_hours=${windowHours || 24}`),
+    api.post(`/trends/run-pipeline?window_hours=${windowHours || 24}`),
 
-  stagesSummary: () => api.get("/detections/stages/summary"),
+  stagesSummary: () => api.get("/trends/stages/summary"),
 };
 
 export const searchApi = {

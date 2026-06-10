@@ -1,7 +1,7 @@
 """
-Foresight — Detections API
-============================
-CRUD endpoints for trend detections + pipeline trigger.
+Foresight — Trends API
+======================
+CRUD endpoints for trend analysis + pipeline trigger.
 Follows Technical Bible §4.2 — Detection Endpoints.
 """
 
@@ -21,13 +21,13 @@ from app.cache.redis_cache import (
     detection_list_key, detection_detail_key,
 )
 
-logger = logging.getLogger("foresight.api.detections")
-router = APIRouter(prefix="/detections", tags=["detections"])
+logger = logging.getLogger("foresight.api.trends")
+router = APIRouter(prefix="/trends", tags=["trends"])
 
 
 # ── Schemas ──────────────────────────────────────────────────────
 
-class DetectionOut(BaseModel):
+class TrendOut(BaseModel):
     id: str
     topic: str
     description: Optional[str]
@@ -45,8 +45,8 @@ class DetectionOut(BaseModel):
         from_attributes = True
 
 
-class DetectionListResponse(BaseModel):
-    detections: list[DetectionOut]
+class TrendListResponse(BaseModel):
+    trends: list[TrendOut]
     total: int
     limit: int
     offset: int
@@ -54,15 +54,15 @@ class DetectionListResponse(BaseModel):
 
 class PipelineResponse(BaseModel):
     status: str
-    detections_created: int
+    trends_created: int
     signals_processed: int
     message: str
 
 
 # ── Helper ───────────────────────────────────────────────────────
 
-def _detection_to_out(d: Detection) -> DetectionOut:
-    return DetectionOut(
+def _trend_to_out(d: Detection) -> TrendOut:
+    return TrendOut(
         id=str(d.id),
         topic=d.topic,
         description=d.description,
@@ -80,8 +80,8 @@ def _detection_to_out(d: Detection) -> DetectionOut:
 
 # ── Endpoints ────────────────────────────────────────────────────
 
-@router.get("/", response_model=DetectionListResponse)
-async def list_detections(
+@router.get("/", response_model=TrendListResponse)
+async def list_trends(
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     stage: Optional[SpreadStage] = None,
@@ -91,7 +91,7 @@ async def list_detections(
     user: User = Depends(get_current_user),
 ):
     """
-    List trend detections with filtering and sorting.
+    List trend signals with filtering and sorting.
 
     Filters:
         - stage: embryonic, emerging, accelerating, peaking, declining
@@ -104,7 +104,7 @@ async def list_detections(
     )
     cached = await cache_get(cache_key)
     if cached:
-        return DetectionListResponse(**cached)
+        return TrendListResponse(**cached)
 
     # Build query
     query = select(Detection)
@@ -134,81 +134,81 @@ async def list_detections(
     )
     detections = result.scalars().all()
 
-    response = DetectionListResponse(
-        detections=[_detection_to_out(d) for d in detections],
+    response = TrendListResponse(
+        trends=[_trend_to_out(d) for d in detections],
         total=total,
         limit=limit,
         offset=offset,
     )
 
     # Cache the result
-    await cache_set(cache_key, response.model_dump(), ttl=120)  # 2 min cache for detections
+    await cache_set(cache_key, response.model_dump(), ttl=120)  # 2 min cache
     return response
 
 
-@router.get("/{detection_id}", response_model=DetectionOut)
-async def get_detection(
-    detection_id: str,
+@router.get("/{id}", response_model=TrendOut)
+async def get_trend(
+    id: str,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    """Get a single detection by ID with full details."""
+    """Get a single emerging trend by ID with details."""
     from uuid import UUID
 
     # Check cache
-    cache_key = detection_detail_key(detection_id)
+    cache_key = detection_detail_key(id)
     cached = await cache_get(cache_key)
     if cached:
-        return DetectionOut(**cached)
+        return TrendOut(**cached)
 
     try:
-        uid = UUID(detection_id)
+        uid = UUID(id)
     except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid detection ID format")
+        raise HTTPException(status_code=400, detail="Invalid trend ID format")
 
     result = await db.execute(select(Detection).where(Detection.id == uid))
     detection = result.scalar_one_or_none()
 
     if not detection:
-        raise HTTPException(status_code=404, detail="Detection not found")
+        raise HTTPException(status_code=404, detail="Trend not found")
 
-    out = _detection_to_out(detection)
+    out = _trend_to_out(detection)
     await cache_set(cache_key, out.model_dump(), ttl=120)
     return out
 
 
 @router.post("/run-pipeline", response_model=PipelineResponse)
-async def trigger_pipeline(
+async def trigger_trend_pipeline(
     window_hours: int = Query(default=24, ge=1, le=168),
     background_tasks: BackgroundTasks = None,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
     """
-    Manually trigger the NLP detection pipeline.
-    Clusters recent signals and creates new detections.
+    Manually trigger the NLP trend detection pipeline.
+    Clusters recent signals and creates emerging trends.
     """
     from app.services.detection import run_detection_pipeline
 
     detections = await run_detection_pipeline(db, window_hours=window_hours)
 
-    # Invalidate detection caches
+    # Invalidate trend caches
     await cache_delete_pattern("detections:*")
 
     return PipelineResponse(
         status="completed",
-        detections_created=len(detections),
+        trends_created=len(detections),
         signals_processed=sum(d.signal_count or 0 for d in detections),
         message=f"Pipeline found {len(detections)} trend clusters in the last {window_hours}h",
     )
 
 
 @router.get("/stages/summary")
-async def stage_summary(
+async def trend_stage_summary(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    """Get a summary count of detections by spread stage."""
+    """Get a summary count of emerging trends by stage."""
     result = await db.execute(
         select(Detection.stage, func.count(Detection.id))
         .group_by(Detection.stage)
@@ -225,3 +225,32 @@ async def stage_summary(
         "stages": summary,
         "total": sum(summary.values()),
     }
+
+
+# ── Route Stubs (Phase 3 Targets) ──────────────────────────────
+
+@router.get("/{id}/forecast", status_code=status.HTTP_501_NOT_IMPLEMENTED)
+async def get_trend_forecast(
+    id: str,
+    user: User = Depends(get_current_user),
+):
+    """Get 21-day virality forecast array (Stub - Phase 3)."""
+    return {"status": "not_implemented", "available_in": "phase-3"}
+
+
+@router.get("/{id}/propagation", status_code=status.HTTP_501_NOT_IMPLEMENTED)
+async def get_trend_propagation(
+    id: str,
+    user: User = Depends(get_current_user),
+):
+    """Get influence propagation graph structure (Stub - Phase 3)."""
+    return {"status": "not_implemented", "available_in": "phase-3"}
+
+
+@router.get("/{id}/anomalies", status_code=status.HTTP_501_NOT_IMPLEMENTED)
+async def get_trend_anomalies(
+    id: str,
+    user: User = Depends(get_current_user),
+):
+    """Get list of detected anomalies for this trend (Stub - Phase 3)."""
+    return {"status": "not_implemented", "available_in": "phase-3"}

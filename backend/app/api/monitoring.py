@@ -97,6 +97,7 @@ async def prometheus_metrics():
 
 
 @router.get("/health/detailed")
+@router.get("/api/health/detailed")
 async def detailed_health():
     """Detailed health check with system metrics."""
     cpu = psutil.cpu_percent(interval=0.1)
