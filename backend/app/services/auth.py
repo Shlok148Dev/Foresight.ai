@@ -42,7 +42,7 @@ REFRESH_TOKEN_EXPIRE_DAYS = int(os.getenv("REFRESH_TOKEN_EXPIRE_DAYS", "7"))
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 # Bearer token extraction
-security = HTTPBearer()
+security = HTTPBearer(auto_error=False)
 
 
 # ── Pydantic Schemas ─────────────────────────────────────────────
@@ -178,7 +178,7 @@ def decode_token(token: str) -> TokenData:
 # ── FastAPI Dependencies ─────────────────────────────────────────
 
 async def get_current_user(
-    credentials: HTTPAuthorizationCredentials = Depends(security),
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(security),
     db: AsyncSession = Depends(get_db),
 ) -> User:
     """
@@ -189,6 +189,12 @@ async def get_current_user(
         async def profile(user: User = Depends(get_current_user)):
             return user
     """
+    if not credentials:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Not authenticated",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     token_data = decode_token(credentials.credentials)
 
     if token_data.type != "access":
