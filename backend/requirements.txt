@@ -37,6 +37,8 @@ aiokafka==0.10.0
 spacy==3.7.0
 nltk==3.9.0
 sentence-transformers==3.0.0
+pgvector==0.3.0
+faiss-cpu==1.8.0
 
 # --- ML & Data Science ---
 scikit-learn==1.5.0
