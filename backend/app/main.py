@@ -48,6 +48,14 @@ async def lifespan(app: FastAPI):
     logger.info("Foresight backend starting...")
     await init_db()
     await kafka_producer.start()
+    
+    # Warm up FAISS index
+    try:
+        from app.services.embeddings import faiss_index_service
+        await faiss_index_service.warmup()
+    except Exception as e:
+        logger.error(f"Failed to run embeddings warmup: {e}")
+        
     yield
     logger.info("Foresight backend shutting down...")
     await kafka_producer.stop()
