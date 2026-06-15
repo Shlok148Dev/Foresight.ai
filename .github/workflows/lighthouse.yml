@@ -34,7 +34,7 @@ jobs:
       - name: Start server & run Lighthouse
         run: |
           npm run start &
-          sleep 10
+          npx wait-on http://localhost:3000 --timeout 60000
           lhci autorun
         working-directory: ./frontend
         env:
