@@ -3,6 +3,7 @@ module.exports = {
     collect: {
       url: ["http://localhost:3000"],
       numberOfRuns: 1,
+      chromeFlags: "--no-sandbox --disable-gpu --headless --disable-dev-shm-usage"
     },
     assert: {
       preset: "lighthouse:no-pwa",

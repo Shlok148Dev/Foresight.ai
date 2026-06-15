@@ -142,6 +142,10 @@ stats_task: asyncio.Task | None = None
 
 @router.on_event("startup")
 async def start_stats_broadcaster() -> None:
+    import os
+    if os.getenv("TESTING") == "true" or os.getenv("APP_ENV") == "testing":
+        logger.info("Skipping stats broadcaster background task during testing.")
+        return
     global stats_task
     stats_task = asyncio.create_task(stats_broadcaster())
 
