@@ -59,11 +59,11 @@ async def _get_token(client: AsyncClient, tag: str) -> str:
     unique_tag = f"{tag}_{uuid.uuid4().hex[:8]}"
     email = f"perf_{unique_tag}@foresight.ai"
     await client.post(
-        "/api/v1/auth/register",
+        "/api/auth/register",
         json={"email": email, "password": "PerfTest123!", "username": f"perf_{unique_tag}"},
     )
     resp = await client.post(
-        "/api/v1/auth/login",
+        "/api/auth/login",
         json={"email": email, "password": "PerfTest123!"},
     )
     return resp.json()["access_token"]
@@ -72,7 +72,7 @@ async def _get_token(client: AsyncClient, tag: str) -> str:
 # ── Performance Tests ─────────────────────────────────────────────
 
 
-@pytest.mark.anyio
+@pytest.mark.asyncio
 async def test_health_response_time(client):
     """Health endpoint must respond in < 1000ms."""
     start = time.perf_counter()
@@ -83,17 +83,17 @@ async def test_health_response_time(client):
     assert elapsed_ms < 1000, f"Health check took {elapsed_ms:.1f}ms (limit: 1000ms)"
 
 
-@pytest.mark.anyio
+@pytest.mark.asyncio
 async def test_login_response_time(client):
     """Login endpoint must respond in < 8000ms (bcrypt overhead acceptable)."""
     email = "perf_login@foresight.ai"
     await client.post(
-        "/api/v1/auth/register",
+        "/api/auth/register",
         json={"email": email, "password": "PerfTest123!", "username": "perf_login"},
     )
     start = time.perf_counter()
     resp = await client.post(
-        "/api/v1/auth/login",
+        "/api/auth/login",
         json={"email": email, "password": "PerfTest123!"},
     )
     elapsed_ms = (time.perf_counter() - start) * 1000
@@ -102,21 +102,21 @@ async def test_login_response_time(client):
     assert elapsed_ms < 8000, f"Login took {elapsed_ms:.1f}ms (limit: 8000ms)"
 
 
-@pytest.mark.anyio
+@pytest.mark.asyncio
 async def test_signals_list_response_time(client):
     """Signals list must respond in < 5000ms."""
     token = await _get_token(client, "list_time")
     headers = {"Authorization": f"Bearer {token}"}
 
     start = time.perf_counter()
-    resp = await client.get("/api/v1/signals/", headers=headers)
+    resp = await client.get("/api/signals/", headers=headers)
     elapsed_ms = (time.perf_counter() - start) * 1000
 
     assert resp.status_code == 200
     assert elapsed_ms < 5000, f"Signals list took {elapsed_ms:.1f}ms (limit: 5000ms)"
 
 
-@pytest.mark.anyio
+@pytest.mark.asyncio
 async def test_concurrent_requests(client):
     """Handle 10 concurrent signal ingest requests without errors."""
     token = await _get_token(client, "concurrent")
@@ -124,7 +124,7 @@ async def test_concurrent_requests(client):
 
     async def ingest(i: int):
         return await client.post(
-            "/api/v1/signals/ingest",
+            "/api/signals/ingest",
             json={"text": f"Concurrent test signal #{i} — AI trend growing.", "platform": "twitter"},
             headers=headers,
         )
@@ -138,7 +138,7 @@ async def test_concurrent_requests(client):
 # ── Security Header Tests ─────────────────────────────────────────
 
 
-@pytest.mark.anyio
+@pytest.mark.asyncio
 async def test_security_headers_present(client):
     """All OWASP security headers must be present."""
     resp = await client.get("/health")
@@ -154,7 +154,7 @@ async def test_security_headers_present(client):
     assert not missing, f"Missing security headers: {missing}"
 
 
-@pytest.mark.anyio
+@pytest.mark.asyncio
 async def test_no_server_banner(client):
     """Server header should not expose version info."""
     resp = await client.get("/health")
@@ -164,29 +164,29 @@ async def test_no_server_banner(client):
     )
 
 
-@pytest.mark.anyio
+@pytest.mark.asyncio
 async def test_auth_rejects_bad_token(client):
     """Requests with invalid JWT must return 401."""
     headers = {"Authorization": "Bearer this.is.not.a.valid.token"}
-    resp = await client.get("/api/v1/signals/", headers=headers)
+    resp = await client.get("/api/signals/", headers=headers)
     assert resp.status_code in (401, 403)
 
 
-@pytest.mark.anyio
+@pytest.mark.asyncio
 async def test_auth_rejects_no_token(client):
     """Requests with no JWT must return 401 or 403."""
-    resp = await client.get("/api/v1/signals/")
+    resp = await client.get("/api/signals/")
     assert resp.status_code in (401, 403)
 
 
-@pytest.mark.anyio
+@pytest.mark.asyncio
 async def test_input_validation_rejects_short_signal(client):
     """Signal text < 10 chars must be rejected."""
     token = await _get_token(client, "validation")
     headers = {"Authorization": f"Bearer {token}"}
 
     resp = await client.post(
-        "/api/v1/signals/ingest",
+        "/api/signals/ingest",
         json={"text": "short", "platform": "twitter"},
         headers=headers,
     )

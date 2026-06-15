@@ -28,10 +28,11 @@ logger = logging.getLogger("foresight.db")
 # Direct PostgreSQL connection via Supabase Supavisor pooler
 # Project: fvrzkwfmtbfipnlrvlwq | Region: ap-northeast-1
 # Format: postgresql+asyncpg://postgres.[project-id]:[password]@[region].pooler.supabase.com:6543/postgres
-DATABASE_URL = os.getenv(
-    "DATABASE_URL",
-    "postgresql+asyncpg://postgres.fvrzkwfmtbfipnlrvlwq:YOUR-PASSWORD@aws-1-ap-northeast-1.pooler.supabase.com:6543/postgres",
-)
+DATABASE_URL = os.environ.get("DATABASE_URL")
+if not DATABASE_URL:
+    raise RuntimeError(
+        "DATABASE_URL environment variable not set"
+    )
 
 # Pool tuned for Supabase free tier (max 60 connections via pooler)
 # - pool_size=5: conservative for free tier
