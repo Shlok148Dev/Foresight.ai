@@ -51,7 +51,7 @@ async def test_create_and_get_anomaly_crud(db_session):
 @pytest.mark.asyncio
 async def test_get_anomalies_api(client, db_session):
     # 1. Register and login to get auth token
-    register_resp = await client.post("/api/v1/auth/register", json={
+    register_resp = await client.post("/api/auth/register", json={
         "email": "anomaly_test@foresight.ai",
         "username": "anomaly_user",
         "password": "SecurePassword123!",
@@ -90,7 +90,7 @@ async def test_get_anomalies_api(client, db_session):
     await create_anomaly(db_session, anomaly_data_2)
 
     # 4. Request via API
-    resp = await client.get(f"/api/v1/detections/{detection.id}/anomalies", headers=headers)
+    resp = await client.get(f"/api/trends/{detection.id}/anomalies", headers=headers)
     assert resp.status_code == 200
     data = resp.json()
     assert len(data) == 2
@@ -101,10 +101,10 @@ async def test_get_anomalies_api(client, db_session):
     assert "plateau" in types
 
     # Test bad UUID formats
-    resp_bad = await client.get("/api/v1/detections/invalid-uuid/anomalies", headers=headers)
+    resp_bad = await client.get("/api/trends/invalid-uuid/anomalies", headers=headers)
     assert resp_bad.status_code == 400
 
     # Test non-existent detection UUID
     random_uuid = uuid.uuid4()
-    resp_not_found = await client.get(f"/api/v1/detections/{random_uuid}/anomalies", headers=headers)
+    resp_not_found = await client.get(f"/api/trends/{random_uuid}/anomalies", headers=headers)
     assert resp_not_found.status_code == 404

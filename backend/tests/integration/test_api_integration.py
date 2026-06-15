@@ -72,11 +72,11 @@ async def _register_and_login(client: AsyncClient, suffix: str = "int") -> str:
     unique_suffix = f"{suffix}_{int(time.time() * 1000)}"
     email = f"inttest_{unique_suffix}@foresight.ai"
     await client.post(
-        "/api/v1/auth/register",
+        "/api/auth/register",
         json={"email": email, "password": "IntTest1234!", "username": f"intuser_{unique_suffix}"},
     )
     resp = await client.post(
-        "/api/v1/auth/login",
+        "/api/auth/login",
         json={"email": email, "password": "IntTest1234!"},
     )
     assert resp.status_code == 200, resp.text
@@ -106,7 +106,7 @@ async def test_signup_and_login(client):
 @pytest.mark.anyio
 async def test_auth_required_on_signals(client):
     """Unauthenticated request to /signals returns 401 or 403."""
-    resp = await client.get("/api/v1/signals/")
+    resp = await client.get("/api/signals/")
     assert resp.status_code in (401, 403)
 
 
@@ -117,7 +117,7 @@ async def test_create_signal(client):
     headers = {"Authorization": f"Bearer {token}"}
 
     resp = await client.post(
-        "/api/v1/signals/ingest",
+        "/api/signals/ingest",
         json={
             "text": "ChatGPT is redefining how developers write code.",
             "platform": "twitter",
@@ -139,12 +139,12 @@ async def test_list_signals(client):
 
     # Ingest first
     await client.post(
-        "/api/v1/signals/ingest",
+        "/api/signals/ingest",
         json={"text": "Rust language growing fast in 2026.", "platform": "reddit"},
         headers=headers,
     )
 
-    resp = await client.get("/api/v1/signals/", headers=headers)
+    resp = await client.get("/api/signals/", headers=headers)
     assert resp.status_code == 200
     signals = resp.json()
     signals_list = signals.get("signals", []) if isinstance(signals, dict) else signals
@@ -159,12 +159,12 @@ async def test_search_signals(client):
     headers = {"Authorization": f"Bearer {token}"}
 
     await client.post(
-        "/api/v1/signals/ingest",
+        "/api/signals/ingest",
         json={"text": "Quantum computing is disrupting cryptography.", "platform": "hackernews"},
         headers=headers,
     )
 
-    resp = await client.get("/api/v1/search/", params={"q": "quantum"}, headers=headers)
+    resp = await client.get("/api/search/", params={"q": "quantum"}, headers=headers)
     assert resp.status_code == 200
     body = resp.json()
     assert "signals" in body or "detections" in body
@@ -175,7 +175,7 @@ async def test_rate_limiting_headers_present(client):
     """Rate-limit headers should appear on authenticated requests."""
     token = await _register_and_login(client, "rl")
     headers = {"Authorization": f"Bearer {token}"}
-    resp = await client.get("/api/v1/signals/", headers=headers)
+    resp = await client.get("/api/signals/", headers=headers)
     # Either passes with data or has rate-limit header
     assert resp.status_code in (200, 429)
 
@@ -187,7 +187,7 @@ async def test_batch_signal_ingest(client):
     headers = {"Authorization": f"Bearer {token}"}
 
     resp = await client.post(
-        "/api/v1/signals/ingest/batch",
+        "/api/signals/ingest/batch",
         json={
             "signals": [
                 {"text": "AI agents are taking over software dev.", "platform": "twitter"},
@@ -210,17 +210,17 @@ async def test_detection_pipeline(client):
     # Ingest signals first
     for i in range(5):
         await client.post(
-            "/api/v1/signals/ingest",
+            "/api/signals/ingest",
             json={"text": f"LLM agents signal {i} — growing fast.", "platform": "twitter"},
             headers=headers,
         )
 
     # Run pipeline
-    resp = await client.post("/api/v1/detections/run-pipeline", headers=headers)
+    resp = await client.post("/api/trends/run-pipeline", headers=headers)
     assert resp.status_code == 200
 
     # List detections
-    resp2 = await client.get("/api/v1/detections/", headers=headers)
+    resp2 = await client.get("/api/trends/", headers=headers)
     assert resp2.status_code == 200
 
 
@@ -230,7 +230,7 @@ async def test_auth_me_endpoint(client):
     token = await _register_and_login(client, "me")
     headers = {"Authorization": f"Bearer {token}"}
 
-    resp = await client.get("/api/v1/auth/me", headers=headers)
+    resp = await client.get("/api/auth/me", headers=headers)
     assert resp.status_code == 200
     user = resp.json()
     assert "email" in user

@@ -71,7 +71,7 @@ async def test_run_trend_pipeline_empty(client, auth_headers):
 @pytest.mark.asyncio
 async def test_trend_stubs_501(client, auth_headers):
     """Route stubs return 501 not implemented."""
-    for path in ["forecast", "propagation", "anomalies"]:
+    for path in ["forecast", "propagation"]:
         resp = await client.get(
             f"/api/trends/00000000-0000-0000-0000-000000000000/{path}",
             headers=auth_headers
