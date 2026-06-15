@@ -84,6 +84,7 @@ export default function SignupPage() {
               <input 
                 className="w-full bg-surface border border-outline-variant rounded-lg px-md py-sm font-body-md text-on-surface placeholder:text-on-surface-variant/50 focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition-colors" 
                 id="username" 
+                name="username"
                 type="text"
                 value={form.username}
                 onChange={(e) => update("username", e.target.value)}
@@ -98,6 +99,7 @@ export default function SignupPage() {
               <input 
                 className="w-full bg-surface border border-outline-variant rounded-lg px-md py-sm font-body-md text-on-surface placeholder:text-on-surface-variant/50 focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition-colors" 
                 id="email" 
+                name="email"
                 type="email"
                 value={form.email}
                 onChange={(e) => update("email", e.target.value)}

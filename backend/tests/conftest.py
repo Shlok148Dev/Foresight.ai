@@ -11,7 +11,8 @@ Architecture:
 """
 
 import os
-os.environ.setdefault("DATABASE_URL", "sqlite+aiosqlite:///./test.db?timeout=30")
+if not os.environ.get("DATABASE_URL"):
+    os.environ["DATABASE_URL"] = "sqlite+aiosqlite:///./test.db?timeout=30"
 os.environ.setdefault("TESTING", "true")
 import pytest
 import pytest_asyncio

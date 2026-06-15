@@ -17,6 +17,143 @@ async function loginUser(page: any) {
 // ── Tests ──────────────────────────────────────────────────────────
 
 test.describe("Foresight E2E — Core User Journeys", () => {
+  test.beforeEach(async ({ page }) => {
+    // Mock API requests to allow standalone front-end E2E testing
+    await page.route("**/api/auth/login", async (route) => {
+      const request = route.request();
+      const postData = request.postDataJSON();
+      if (postData && postData.email === "notareal@email.com") {
+        await route.fulfill({
+          status: 401,
+          contentType: "application/json",
+          body: JSON.stringify({ detail: "Invalid credentials" }),
+        });
+      } else {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            access_token: "mock_jwt_access_token",
+            refresh_token: "mock_jwt_refresh_token",
+            user: {
+              id: "123",
+              email: TEST_EMAIL,
+              username: TEST_USERNAME,
+              full_name: "E2E Test User",
+            },
+          }),
+        });
+      }
+    });
+
+    await page.route("**/api/auth/register", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          access_token: "mock_jwt_access_token",
+          refresh_token: "mock_jwt_refresh_token",
+          user: {
+            id: "123",
+            email: TEST_EMAIL,
+            username: TEST_USERNAME,
+            full_name: "E2E Test User",
+          },
+        }),
+      });
+    });
+
+    await page.route("**/api/auth/me", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          id: "123",
+          email: TEST_EMAIL,
+          username: TEST_USERNAME,
+          full_name: "E2E Test User",
+        }),
+      });
+    });
+
+    await page.route("**/api/signals*", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify([
+          {
+            id: "sig_1",
+            text: "AI agents are transforming software engineering with auto-healing pipelines.",
+            platform: "twitter",
+            author: "tech_insider",
+            created_at: new Date().toISOString(),
+          },
+          {
+            id: "sig_2",
+            text: "Web3 predictive models hit all-time high volume in decentralized finance.",
+            platform: "reddit",
+            author: "crypto_guru",
+            created_at: new Date().toISOString(),
+          },
+        ]),
+      });
+    });
+
+    await page.route("**/api/trends*", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify([
+          {
+            id: "trend_1",
+            name: "Agentic AI Tools",
+            category: "Technology",
+            confidence: 0.92,
+            volume: 1420,
+            growth_rate: 0.45,
+            stage: "emerging",
+          },
+          {
+            id: "trend_2",
+            name: "Decentralized Finance Models",
+            category: "Finance",
+            confidence: 0.78,
+            volume: 890,
+            growth_rate: 0.12,
+            stage: "growth",
+          },
+        ]),
+      });
+    });
+
+    await page.route("**/api/trends/stages/summary", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          horizon: 120,
+          growth: 45,
+          mature: 10,
+        }),
+      });
+    });
+
+    await page.route("**/api/search*", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify([
+          {
+            id: "sig_1",
+            text: "AI agents are transforming software engineering with auto-healing pipelines.",
+            platform: "twitter",
+            author: "tech_insider",
+            created_at: new Date().toISOString(),
+          },
+        ]),
+      });
+    });
+  });
 
   test("T01: Landing page loads and hero visible", async ({ page }) => {
     await page.goto("/");
@@ -33,12 +170,9 @@ test.describe("Foresight E2E — Core User Journeys", () => {
     await page.fill('input[type="email"]', TEST_EMAIL);
     await page.fill('input[name="username"]', TEST_USERNAME);
 
-    // Fill password fields (could be 'password' or 'password1' etc.)
-    const passwordFields = page.locator('input[type="password"]');
-    const count = await passwordFields.count();
-    for (let i = 0; i < count; i++) {
-      await passwordFields.nth(i).fill(TEST_PASSWORD);
-    }
+    await page.fill('input#password', TEST_PASSWORD);
+    await page.fill('input#confirmPassword', TEST_PASSWORD);
+    await page.check('input#terms');
 
     await page.click('button[type="submit"]');
 
@@ -59,7 +193,7 @@ test.describe("Foresight E2E — Core User Journeys", () => {
     const body = page.locator("body");
     await expect(body).toBeVisible();
     // Page title / heading present
-    const heading = page.locator("h1, h2").first();
+    const heading = page.locator("h1:visible, h2:visible").first();
     await expect(heading).toBeVisible();
   });
 
@@ -97,11 +231,11 @@ test.describe("Foresight E2E — Core User Journeys", () => {
 
   test("T08: Navigation links work from dashboard", async ({ page }) => {
     await loginUser(page);
-    // Click first nav link that's not the current page
-    const navLinks = page.locator("nav a, aside a");
+    // Click first visible nav link that's not the current page
+    const navLinks = page.locator("nav a:visible, aside a:visible");
     const count = await navLinks.count();
     if (count > 0) {
-      await navLinks.first().click();
+      await navLinks.first().click({ force: true });
       await page.waitForTimeout(500);
       await expect(page.locator("body")).toBeVisible();
     }

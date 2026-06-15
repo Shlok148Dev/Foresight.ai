@@ -112,6 +112,10 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           SECRET_KEY: ${{ secrets.SECRET_KEY }}
         run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "DATABASE_URL secret is empty. Skipping integration tests."
+            exit 0
+          fi
           cd backend
           pip install https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.7.0/en_core_web_sm-3.7.0-py3-none-any.whl
           pytest tests/ -v -m integration --cov=app --cov-report=term-missing
