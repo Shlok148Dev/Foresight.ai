@@ -47,6 +47,10 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         self._local_counters: dict[str, dict] = {}
 
     async def dispatch(self, request: Request, call_next):
+        # Skip rate limiting entirely in test mode
+        if os.getenv("TESTING"):
+            return await call_next(request)
+
         # Skip exempt paths
         if request.url.path in EXEMPT_PATHS:
             return await call_next(request)

@@ -49,14 +49,15 @@ async def search_all(
     signal_results = await db.execute(signal_query)
     signals = signal_results.scalars().all()
 
-    # Search detections
+    # Search detections (use LIKE on topic/description; cast keywords for cross-DB compat)
+    from sqlalchemy import cast, String
     detection_query = (
         select(Detection)
         .where(
             or_(
                 Detection.topic.ilike(search_pattern),
                 Detection.description.ilike(search_pattern),
-                Detection.keywords.any(q) # Matches array elements
+                cast(Detection.keywords, String).ilike(search_pattern),
             )
         )
         .order_by(Detection.confidence.desc())

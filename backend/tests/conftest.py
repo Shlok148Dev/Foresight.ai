@@ -11,10 +11,13 @@ Architecture:
 """
 
 import os
+os.environ.setdefault("DATABASE_URL", "sqlite+aiosqlite:///./test.db?timeout=30")
+os.environ.setdefault("TESTING", "true")
 import pytest
 import pytest_asyncio
 from httpx import AsyncClient, ASGITransport
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
+from sqlalchemy.pool import StaticPool
 from app.db.database import Base, get_db
 from app.main import app
 
@@ -25,7 +28,12 @@ TEST_DB_URL = "sqlite+aiosqlite://"  # pure in-memory, new db per engine
 @pytest_asyncio.fixture
 async def db_session():
     """Provide a clean, isolated in-memory database session for each test."""
-    engine = create_async_engine(TEST_DB_URL, echo=False)
+    engine = create_async_engine(
+        TEST_DB_URL,
+        echo=False,
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
     TestSession = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 
     # Create schema
@@ -36,8 +44,6 @@ async def db_session():
         yield session
 
     # Teardown
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.drop_all)
     await engine.dispose()
 
 

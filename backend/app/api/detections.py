@@ -16,6 +16,7 @@ import logging
 from app.db.database import get_db
 from app.models.database import Detection, SpreadStage, User
 from app.services.auth import get_current_user
+from app.schemas.anomaly import AnomalyResponse
 from app.cache.redis_cache import (
     cache_get, cache_set, cache_delete_pattern,
     detection_list_key, detection_detail_key,
@@ -225,3 +226,43 @@ async def stage_summary(
         "stages": summary,
         "total": sum(summary.values()),
     }
+
+
+@router.get("/{detection_id}/anomalies", response_model=list[AnomalyResponse])
+async def get_detection_anomalies(
+    detection_id: str,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Get all anomalies associated with a specific detection/trend."""
+    from uuid import UUID
+    from app.crud.anomaly import get_anomalies_for_trend
+    from app.schemas.anomaly import AnomalyResponse
+
+    try:
+        uid = UUID(detection_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid detection ID format")
+
+    # First verify detection exists
+    result = await db.execute(select(Detection).where(Detection.id == uid))
+    detection = result.scalar_one_or_none()
+    if not detection:
+        raise HTTPException(status_code=404, detail="Detection not found")
+
+    anomalies = await get_anomalies_for_trend(db, uid)
+    return [
+        AnomalyResponse(
+            id=a.id,
+            trend_id=a.trend_id,
+            anomaly_type=a.anomaly_type,
+            detected_at=a.detected_at,
+            magnitude=a.magnitude,
+            confidence=a.confidence,
+            baseline_value=a.baseline_value,
+            observed_value=a.observed_value,
+            metadata=a.metadata_ if isinstance(a.metadata_, dict) else {},
+            created_at=a.created_at,
+        )
+        for a in anomalies
+    ]

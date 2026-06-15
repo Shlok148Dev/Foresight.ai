@@ -18,8 +18,9 @@ from sqlalchemy import (
     Enum as SAEnum,
     JSON,
     Uuid,
+    func,
 )
-from sqlalchemy.dialects.postgresql import UUID as PGUUID
+from sqlalchemy.dialects.postgresql import UUID as PGUUID, JSONB
 from sqlalchemy.orm import relationship
 from datetime import datetime
 import uuid
@@ -179,6 +180,7 @@ class Detection(Base):
     simulations = relationship(
         "Simulation", back_populates="detection", cascade="all, delete-orphan"
     )
+    anomalies = relationship("Anomaly", back_populates="trend", cascade="all, delete-orphan")
 
     __table_args__ = (
         Index("idx_detections_topic", "topic"),
@@ -283,3 +285,25 @@ class SavedSignal(Base):
         Index("idx_saved_user_id", "user_id"),
         Index("idx_saved_detection_id", "detection_id"),
     )
+
+
+# ── Anomaly Model ───────────────────────────────────────────────
+
+class Anomaly(Base):
+    __tablename__ = "anomalies"
+    id = Column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    trend_id = Column(Uuid(as_uuid=True), ForeignKey("detections.id"), nullable=False)
+    anomaly_type = Column(String(50), nullable=False)
+    # type values: "spike" | "plateau" | "decline" | "sudden_emergence"
+    detected_at = Column(DateTime(timezone=True), server_default=func.now())
+    magnitude = Column(Float, nullable=False)
+    # magnitude: % change that triggered the anomaly
+    confidence = Column(Float, nullable=False)
+    # confidence: 0.0 to 1.0
+    baseline_value = Column(Float)
+    observed_value = Column(Float)
+    metadata_ = Column("metadata", JSON, default=dict)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    # Relationship back to detection/trend
+    trend = relationship("Detection", back_populates="anomalies")

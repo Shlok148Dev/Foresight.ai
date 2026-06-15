@@ -27,17 +27,26 @@ DEFAULT_TTL = int(os.getenv("REDIS_CACHE_TTL", "300"))  # 5 minutes
 # ── Redis Connection ─────────────────────────────────────────────
 
 _redis_client = None
+_redis_failed_at: float = 0.0  # timestamp of last connection failure
+_REDIS_RETRY_INTERVAL = 60.0   # seconds before retrying after failure
 
 
 async def get_redis():
     """
     Get or create the Redis async client.
     Returns None if Redis is unavailable (graceful degradation).
+    Caches connection failures for _REDIS_RETRY_INTERVAL seconds to avoid
+    repeated socket timeouts that block request handling.
     """
-    global _redis_client
+    global _redis_client, _redis_failed_at
 
     if _redis_client is not None:
         return _redis_client
+
+    # Skip retry if we recently failed
+    import time
+    if _redis_failed_at and (time.monotonic() - _redis_failed_at) < _REDIS_RETRY_INTERVAL:
+        return None
 
     try:
         import redis.asyncio as aioredis
@@ -45,27 +54,30 @@ async def get_redis():
             REDIS_URL,
             encoding="utf-8",
             decode_responses=True,
-            socket_connect_timeout=5,
-            socket_timeout=5,
-            retry_on_timeout=True,
+            socket_connect_timeout=1,
+            socket_timeout=1,
+            retry_on_timeout=False,
         )
         # Verify connection
         await _redis_client.ping()
         logger.info(f"Redis connected: {REDIS_URL}")
+        _redis_failed_at = 0.0
         return _redis_client
     except Exception as e:
         logger.warning(f"Redis unavailable ({e}) — caching disabled, operating without cache")
         _redis_client = None
+        _redis_failed_at = time.monotonic()
         return None
 
 
 async def close_redis():
     """Close the Redis connection pool."""
-    global _redis_client
+    global _redis_client, _redis_failed_at
     if _redis_client:
         await _redis_client.close()
         _redis_client = None
         logger.info("Redis connection closed")
+    _redis_failed_at = 0.0
 
 
 # ── Cache Operations ─────────────────────────────────────────────

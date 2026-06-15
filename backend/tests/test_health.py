@@ -11,7 +11,7 @@ async def test_health_check(client):
     assert resp.status_code == 200
     data = resp.json()
     assert data["status"] == "healthy"
-    assert data["version"] == "0.1.0"
+    assert data["version"] == "0.3.0"
     assert "timestamp" in data
 
 

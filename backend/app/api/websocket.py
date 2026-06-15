@@ -40,8 +40,11 @@ class ConnectionHub:
             self._channels.get(topic, set()).discard(ws)
         logger.info("WS disconnected: topic=%s total=%d", topic, self._count())
 
-    async def broadcast(self, topic: str, payload: dict) -> None:
+    async def broadcast(self, topic: str | dict, payload: dict = None) -> None:
         """Send payload to all subscribers of a topic."""
+        if payload is None and isinstance(topic, dict):
+            payload = topic
+            topic = "signals"
         message = json.dumps(payload)
         dead: list[WebSocket] = []
         for ws in list(self._channels.get(topic, set())):
@@ -63,7 +66,7 @@ class ConnectionHub:
         return sum(len(v) for v in self._channels.values())
 
 
-hub = ConnectionHub()
+manager = ConnectionHub()
 
 
 # ── Endpoints ─────────────────────────────────────────────────────
@@ -72,7 +75,7 @@ hub = ConnectionHub()
 @router.websocket("/ws/signals")
 async def ws_signals(websocket: WebSocket) -> None:
     """Real-time signal feed."""
-    await hub.subscribe("signals", websocket)
+    await manager.subscribe("signals", websocket)
     try:
         await websocket.send_json({"type": "connected", "channel": "signals"})
         while True:
@@ -81,13 +84,13 @@ async def ws_signals(websocket: WebSocket) -> None:
             if data == "ping":
                 await websocket.send_text("pong")
     except WebSocketDisconnect:
-        await hub.unsubscribe("signals", websocket)
+        await manager.unsubscribe("signals", websocket)
 
 
 @router.websocket("/ws/trends")
 async def ws_trends(websocket: WebSocket) -> None:
     """Real-time trend detection feed."""
-    await hub.subscribe("trends", websocket)
+    await manager.subscribe("trends", websocket)
     try:
         await websocket.send_json({"type": "connected", "channel": "trends"})
         while True:
@@ -95,4 +98,4 @@ async def ws_trends(websocket: WebSocket) -> None:
             if data == "ping":
                 await websocket.send_text("pong")
     except WebSocketDisconnect:
-        await hub.unsubscribe("trends", websocket)
+        await manager.unsubscribe("trends", websocket)

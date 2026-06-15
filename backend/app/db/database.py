@@ -41,14 +41,31 @@ DATABASE_URL = os.getenv(
 POOL_SIZE = int(os.getenv("DATABASE_POOL_SIZE", "5"))
 MAX_OVERFLOW = int(os.getenv("DATABASE_MAX_OVERFLOW", "5"))
 
+engine_kwargs = {
+    "pool_pre_ping": True,
+    "pool_recycle": 300,
+    "echo": False,
+}
+
+if DATABASE_URL.startswith("postgresql") or DATABASE_URL.startswith("postgres"):
+    engine_kwargs["pool_size"] = POOL_SIZE
+    engine_kwargs["max_overflow"] = MAX_OVERFLOW
+elif DATABASE_URL.startswith("sqlite"):
+    engine_kwargs["connect_args"] = {"timeout": 30}
+
 engine = create_async_engine(
     DATABASE_URL,
-    pool_size=POOL_SIZE,
-    max_overflow=MAX_OVERFLOW,
-    pool_pre_ping=True,
-    pool_recycle=300,
-    echo=False,
+    **engine_kwargs
 )
+
+if DATABASE_URL.startswith("sqlite"):
+    from sqlalchemy import event
+    @event.listens_for(engine.sync_engine, "connect")
+    def set_sqlite_pragma(dbapi_connection, connection_record):
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA journal_mode=WAL")
+        cursor.execute("PRAGMA synchronous=NORMAL")
+        cursor.close()
 
 # Session factory
 async_session_factory = async_sessionmaker(
