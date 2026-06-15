@@ -167,7 +167,7 @@ async def test_search_signals(client):
     resp = await client.get("/api/search/", params={"q": "quantum"}, headers=headers)
     assert resp.status_code == 200
     body = resp.json()
-    assert "signals" in body or "detections" in body
+    assert "signals" in body or "trends" in body
 
 
 @pytest.mark.anyio

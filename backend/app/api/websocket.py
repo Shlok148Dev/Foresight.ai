@@ -112,14 +112,14 @@ async def stats_broadcaster() -> None:
     while True:
         try:
             from app.db.database import async_session_factory
-            from app.models.database import Signal, Detection
+            from app.models.database import Signal, Trend
             from sqlalchemy import select, func
 
             async with async_session_factory() as db:
                 signal_count_res = await db.execute(select(func.count(Signal.id)))
                 signal_count = signal_count_res.scalar() or 0
 
-                detections_count_res = await db.execute(select(func.count(Detection.id)))
+                detections_count_res = await db.execute(select(func.count(Trend.id)))
                 detections_count = detections_count_res.scalar() or 0
 
             await manager.broadcast(
@@ -194,7 +194,7 @@ async def ws_stats(websocket: WebSocket) -> None:
     try:
         # Send initial stats immediately
         from app.db.database import async_session_factory
-        from app.models.database import Signal, Detection
+        from app.models.database import Signal, Trend
         from sqlalchemy import select, func
 
         try:
@@ -202,7 +202,7 @@ async def ws_stats(websocket: WebSocket) -> None:
                 signal_count_res = await db.execute(select(func.count(Signal.id)))
                 signal_count = signal_count_res.scalar() or 0
 
-                detections_count_res = await db.execute(select(func.count(Detection.id)))
+                detections_count_res = await db.execute(select(func.count(Trend.id)))
                 detections_count = detections_count_res.scalar() or 0
         except Exception:
             signal_count = 0

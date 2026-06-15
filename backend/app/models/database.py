@@ -129,31 +129,31 @@ class Signal(Base):
     ingested_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
     # Foreign keys
-    detection_id = Column(
-        Uuid(as_uuid=True), ForeignKey("detections.id"), nullable=True
+    trend_id = Column(
+        Uuid(as_uuid=True), ForeignKey("trends.id"), nullable=True
     )
 
     # Relationships
-    detection = relationship("Detection", back_populates="signals")
+    trend = relationship("Trend", back_populates="signals")
 
     __table_args__ = (
         Index("idx_signals_platform_created", "platform", "created_at"),
         Index("idx_signals_created_at", "created_at"),
-        Index("idx_signals_detection_id", "detection_id"),
+        Index("idx_signals_trend_id", "trend_id"),
     )
 
     def __repr__(self) -> str:
         return f"<Signal {self.id} [{self.platform.value}]>"
 
 
-# ── Detection Model ──────────────────────────────────────────────
+# ── Trend Model ──────────────────────────────────────────────────
 
-class Detection(Base):
+class Trend(Base):
     """
     Detected trend — a cluster of related signals
     identified by the NLP pipeline.
     """
-    __tablename__ = "detections"
+    __tablename__ = "trends"
 
     id = Column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     topic = Column(String(500), nullable=False)
@@ -175,23 +175,23 @@ class Detection(Base):
     )
 
     # Relationships
-    signals = relationship("Signal", back_populates="detection")
-    forecasts = relationship("Forecast", back_populates="detection", cascade="all, delete-orphan")
-    simulations = relationship(
-        "Simulation", back_populates="detection", cascade="all, delete-orphan"
+    signals = relationship("Signal", back_populates="trend")
+    forecasts = relationship("Forecast", back_populates="trend", cascade="all, delete-orphan")
+    propagations = relationship(
+        "Propagation", back_populates="trend", cascade="all, delete-orphan"
     )
     anomalies = relationship("Anomaly", back_populates="trend", cascade="all, delete-orphan")
 
     __table_args__ = (
-        Index("idx_detections_topic", "topic"),
-        Index("idx_detections_stage", "stage"),
-        Index("idx_detections_confidence", "confidence"),
-        Index("idx_detections_first_seen", "first_seen"),
-        Index("idx_detections_velocity", "velocity"),
+        Index("idx_trends_topic", "topic"),
+        Index("idx_trends_stage", "stage"),
+        Index("idx_trends_confidence", "confidence"),
+        Index("idx_trends_first_seen", "first_seen"),
+        Index("idx_trends_velocity", "velocity"),
     )
 
     def __repr__(self) -> str:
-        return f"<Detection '{self.topic}' [{self.stage.value}] conf={self.confidence:.2f}>"
+        return f"<Trend '{self.topic}' [{self.stage.value}] conf={self.confidence:.2f}>"
 
 
 # ── Forecast Model ───────────────────────────────────────────────
@@ -204,8 +204,8 @@ class Forecast(Base):
     __tablename__ = "forecasts"
 
     id = Column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    detection_id = Column(
-        Uuid(as_uuid=True), ForeignKey("detections.id"), nullable=False
+    trend_id = Column(
+        Uuid(as_uuid=True), ForeignKey("trends.id"), nullable=False
     )
     forecast_date = Column(DateTime, nullable=False)
     predicted_mentions = Column(Integer, nullable=True)
@@ -217,29 +217,29 @@ class Forecast(Base):
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
     # Relationships
-    detection = relationship("Detection", back_populates="forecasts")
+    trend = relationship("Trend", back_populates="forecasts")
 
     __table_args__ = (
-        Index("idx_forecasts_detection_id", "detection_id"),
+        Index("idx_forecasts_trend_id", "trend_id"),
         Index("idx_forecasts_forecast_date", "forecast_date"),
     )
 
     def __repr__(self) -> str:
-        return f"<Forecast {self.detection_id} → {self.forecast_date}>"
+        return f"<Forecast {self.trend_id} → {self.forecast_date}>"
 
 
-# ── Simulation Model ────────────────────────────────────────────
+# ── Propagation Model ────────────────────────────────────────────
 
-class Simulation(Base):
+class Propagation(Base):
     """
     MiroFish multi-agent simulation result.
     Stores spread path, virality coefficient, and decay probability.
     """
-    __tablename__ = "simulations"
+    __tablename__ = "propagations"
 
     id = Column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    detection_id = Column(
-        Uuid(as_uuid=True), ForeignKey("detections.id"), nullable=False
+    trend_id = Column(
+        Uuid(as_uuid=True), ForeignKey("trends.id"), nullable=False
     )
     agent_count = Column(Integer, default=1000)
     monte_carlo_runs = Column(Integer, default=50)
@@ -252,15 +252,15 @@ class Simulation(Base):
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
     # Relationships
-    detection = relationship("Detection", back_populates="simulations")
+    trend = relationship("Trend", back_populates="propagations")
 
     __table_args__ = (
-        Index("idx_simulations_detection_id", "detection_id"),
-        Index("idx_simulations_created_at", "created_at"),
+        Index("idx_propagations_trend_id", "trend_id"),
+        Index("idx_propagations_created_at", "created_at"),
     )
 
     def __repr__(self) -> str:
-        return f"<Simulation {self.detection_id} agents={self.agent_count}>"
+        return f"<Propagation {self.trend_id} agents={self.agent_count}>"
 
 
 # ── SavedSignal (User ↔ Detection junction) ─────────────────────
@@ -271,19 +271,19 @@ class SavedSignal(Base):
 
     id = Column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id = Column(Uuid(as_uuid=True), ForeignKey("users.id"), nullable=False)
-    detection_id = Column(
-        Uuid(as_uuid=True), ForeignKey("detections.id"), nullable=False
+    trend_id = Column(
+        Uuid(as_uuid=True), ForeignKey("trends.id"), nullable=False
     )
     notes = Column(Text, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
     # Relationships
     user = relationship("User", back_populates="saved_signals")
-    detection = relationship("Detection")
+    trend = relationship("Trend")
 
     __table_args__ = (
         Index("idx_saved_user_id", "user_id"),
-        Index("idx_saved_detection_id", "detection_id"),
+        Index("idx_saved_trend_id", "trend_id"),
     )
 
 
@@ -292,7 +292,7 @@ class SavedSignal(Base):
 class Anomaly(Base):
     __tablename__ = "anomalies"
     id = Column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    trend_id = Column(Uuid(as_uuid=True), ForeignKey("detections.id"), nullable=False)
+    trend_id = Column(Uuid(as_uuid=True), ForeignKey("trends.id"), nullable=False)
     anomaly_type = Column(String(50), nullable=False)
     # type values: "spike" | "plateau" | "decline" | "sudden_emergence"
     detected_at = Column(DateTime(timezone=True), server_default=func.now())
@@ -306,4 +306,4 @@ class Anomaly(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     # Relationship back to detection/trend
-    trend = relationship("Detection", back_populates="anomalies")
+    trend = relationship("Trend", back_populates="anomalies")

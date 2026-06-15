@@ -12,7 +12,7 @@ from pydantic import BaseModel
 from typing import Optional
 
 from app.db.database import get_db
-from app.models.database import Signal, Detection, User
+from app.models.database import Signal, Trend, User
 from app.services.auth import get_current_user
 from app.api.signals import _signal_to_out, SignalOut
 from app.api.detections import _trend_to_out, TrendOut
@@ -52,15 +52,15 @@ async def search_all(
   # Search detections (use LIKE on topic/description; cast keywords for cross-DB compat)
   from sqlalchemy import cast, String
   detection_query = (
-      select(Detection)
+      select(Trend)
       .where(
           or_(
-              Detection.topic.ilike(search_pattern),
-              Detection.description.ilike(search_pattern),
-              cast(Detection.keywords, String).ilike(search_pattern),
+              Trend.topic.ilike(search_pattern),
+              Trend.description.ilike(search_pattern),
+              cast(Trend.keywords, String).ilike(search_pattern),
           )
       )
-      .order_by(Detection.confidence.desc())
+      .order_by(Trend.confidence.desc())
       .limit(limit)
   )
   detection_results = await db.execute(detection_query)

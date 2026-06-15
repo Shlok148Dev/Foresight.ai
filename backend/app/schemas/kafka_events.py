@@ -10,6 +10,6 @@ class SignalIngested(BaseModel):
 
 class SignalProcessed(BaseModel):
     signal_id: str
-    detection_id: str
+    trend_id: str
     category: Optional[str] = None
     processed_at: datetime = Field(default_factory=datetime.utcnow)

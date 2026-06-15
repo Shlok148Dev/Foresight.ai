@@ -1,7 +1,7 @@
 import pytest
 import uuid
 from datetime import datetime
-from app.models.database import Detection, Anomaly, SpreadStage
+from app.models.database import Trend, Anomaly, SpreadStage
 from app.schemas.anomaly import AnomalyCreate
 from app.crud.anomaly import create_anomaly, get_anomalies_for_trend
 
@@ -12,7 +12,7 @@ async def db_session():
 @pytest.mark.asyncio
 async def test_create_and_get_anomaly_crud(db_session):
     # 1. Create a dummy detection first (foreign key requirement)
-    detection = Detection(
+    detection = Trend(
         id=uuid.uuid4(),
         topic="AI Agents in Production",
         description="Monitoring the rise of AI agents",
@@ -62,7 +62,7 @@ async def test_get_anomalies_api(client, db_session):
     headers = {"Authorization": f"Bearer {token}"}
 
     # 2. Create a detection
-    detection = Detection(
+    detection = Trend(
         id=uuid.uuid4(),
         topic="Fusion Energy Breakthrough",
         stage=SpreadStage.EMBRYONIC,

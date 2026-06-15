@@ -23,7 +23,7 @@ from uuid import UUID
 from sqlalchemy import select, func, and_
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.database import Signal, Detection, SpreadStage, PlatformType
+from app.models.database import Signal, Trend, SpreadStage, PlatformType
 
 logger = logging.getLogger("foresight.detection")
 
@@ -270,7 +270,7 @@ async def run_detection_pipeline(
     window_hours: int = 24,
     eps: float = 0.35,
     min_samples: int = 2,
-) -> list[Detection]:
+) -> list[Trend]:
     """
     Run the full NLP detection pipeline:
       1. Fetch recent unprocessed signals (last window_hours)
@@ -296,7 +296,7 @@ async def run_detection_pipeline(
         .where(
             and_(
                 Signal.created_at >= cutoff,
-                Signal.detection_id.is_(None),  # Not yet assigned to a detection
+                Signal.trend_id.is_(None),  # Not yet assigned to a detection
             )
         )
         .order_by(Signal.created_at.desc())
@@ -379,7 +379,7 @@ async def run_detection_pipeline(
         # ----------------------------------
 
         # Create detection
-        detection = Detection(
+        detection = Trend(
             topic=topic,
             description=f"Auto-detected cluster of {signal_count} signals across {', '.join(platforms)}",
             stage=stage,
@@ -411,11 +411,11 @@ async def run_detection_pipeline(
 
         # Link signals to this detection
         for signal in cluster_signals:
-            signal.detection_id = detection.id
+            signal.trend_id = detection.id
 
         new_detections.append(detection)
         logger.info(
-            f"Detection created: '{topic}' | stage={stage.value} "
+            f"Trend created: '{topic}' | stage={stage.value} "
             f"| signals={signal_count} | velocity={velocity:.1f}/h | conf={confidence:.2f}"
         )
 
@@ -439,7 +439,7 @@ def _generate_action_prompt(topic: str, stage: SpreadStage, velocity: float) -> 
 
 # ── Single Signal Processing ────────────────────────────────────
 
-async def process_single_signal(signal_id: str, db: AsyncSession) -> Optional[Detection]:
+async def process_single_signal(signal_id: str, db: AsyncSession) -> Optional[Trend]:
     """
     Process a single signal — attempt to match it to existing detections.
     If no match found, the signal remains unassigned until the batch pipeline runs.
@@ -453,8 +453,8 @@ async def process_single_signal(signal_id: str, db: AsyncSession) -> Optional[De
         logger.warning(f"Signal {signal_id} not found for processing")
         return None
 
-    if signal.detection_id is not None:
-        logger.debug(f"Signal {signal_id} already assigned to detection {signal.detection_id}")
+    if signal.trend_id is not None:
+        logger.debug(f"Signal {signal_id} already assigned to detection {signal.trend_id}")
         return None
 
     # Clean and tokenize the new signal
@@ -466,9 +466,9 @@ async def process_single_signal(signal_id: str, db: AsyncSession) -> Optional[De
 
     # Try to match against recent detections
     recent_detections = await db.execute(
-        select(Detection)
-        .where(Detection.first_seen >= datetime.now(timezone.utc) - timedelta(hours=48))
-        .order_by(Detection.confidence.desc())
+        select(Trend)
+        .where(Trend.first_seen >= datetime.now(timezone.utc) - timedelta(hours=48))
+        .order_by(Trend.confidence.desc())
     )
     detections = recent_detections.scalars().all()
 
@@ -481,7 +481,7 @@ async def process_single_signal(signal_id: str, db: AsyncSession) -> Optional[De
 
         if overlap_ratio > 0.3:
             # Match found — assign signal to this detection
-            signal.detection_id = detection.id
+            signal.trend_id = detection.id
             detection.signal_count = (detection.signal_count or 0) + 1
             detection.last_updated = datetime.now(timezone.utc)
             logger.info(f"Signal {signal_id} matched to detection '{detection.topic}' (overlap={overlap_ratio:.2f})")

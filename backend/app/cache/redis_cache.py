@@ -182,13 +182,9 @@ def signal_detail_key(signal_id: str) -> str:
     return f"signals:detail:{signal_id}"
 
 
-def detection_list_key(
-    stage: Optional[str] = None,
-    limit: int = 50,
-    offset: int = 0,
-) -> str:
-    """Build cache key for detection list queries."""
-    parts = ["detections:list"]
+def trend_list_key(stage: Optional[str] = None, limit: int = 20, offset: int = 0) -> str:
+    """Build cache key for trend list queries."""
+    parts = ["trends:list"]
     if stage:
         parts.append(f"stage={stage}")
     parts.append(f"limit={limit}")
@@ -196,9 +192,9 @@ def detection_list_key(
     return ":".join(parts)
 
 
-def detection_detail_key(detection_id: str) -> str:
-    """Build cache key for single detection lookup."""
-    return f"detections:detail:{detection_id}"
+def trend_detail_key(trend_id: str) -> str:
+    """Build cache key for single trend lookup."""
+    return f"trends:detail:{trend_id}"
 
 
 def user_session_key(user_id: str) -> str:

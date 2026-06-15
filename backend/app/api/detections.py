@@ -14,12 +14,12 @@ from datetime import datetime
 import logging
 
 from app.db.database import get_db
-from app.models.database import Detection, SpreadStage, User
+from app.models.database import Trend, SpreadStage, User
 from app.services.auth import get_current_user
 from app.schemas.anomaly import AnomalyResponse
 from app.cache.redis_cache import (
     cache_get, cache_set, cache_delete_pattern,
-    detection_list_key, detection_detail_key,
+    trend_list_key, trend_detail_key,
 )
 
 logger = logging.getLogger("foresight.api.trends")
@@ -62,7 +62,7 @@ class PipelineResponse(BaseModel):
 
 # ── Helper ───────────────────────────────────────────────────────
 
-def _trend_to_out(d: Detection) -> TrendOut:
+def _trend_to_out(d: Trend) -> TrendOut:
     return TrendOut(
         id=str(d.id),
         topic=d.topic,
@@ -100,7 +100,7 @@ async def list_trends(
         - sort_by: confidence | velocity | signal_count | first_seen
     """
     # Check cache first
-    cache_key = detection_list_key(
+    cache_key = trend_list_key(
         stage=stage.value if stage else None, limit=limit, offset=offset
     )
     cached = await cache_get(cache_key)
@@ -108,24 +108,24 @@ async def list_trends(
         return TrendListResponse(**cached)
 
     # Build query
-    query = select(Detection)
-    count_query = select(func.count(Detection.id))
+    query = select(Trend)
+    count_query = select(func.count(Trend.id))
 
     if stage:
-        query = query.where(Detection.stage == stage)
-        count_query = count_query.where(Detection.stage == stage)
+        query = query.where(Trend.stage == stage)
+        count_query = count_query.where(Trend.stage == stage)
 
     if min_confidence is not None:
-        query = query.where(Detection.confidence >= min_confidence)
-        count_query = count_query.where(Detection.confidence >= min_confidence)
+        query = query.where(Trend.confidence >= min_confidence)
+        count_query = count_query.where(Trend.confidence >= min_confidence)
 
     # Sorting
     sort_column = {
-        "confidence": Detection.confidence.desc(),
-        "velocity": Detection.velocity.desc(),
-        "signal_count": Detection.signal_count.desc(),
-        "first_seen": Detection.first_seen.desc(),
-    }.get(sort_by, Detection.confidence.desc())
+        "confidence": Trend.confidence.desc(),
+        "velocity": Trend.velocity.desc(),
+        "signal_count": Trend.signal_count.desc(),
+        "first_seen": Trend.first_seen.desc(),
+    }.get(sort_by, Trend.confidence.desc())
 
     total_result = await db.execute(count_query)
     total = total_result.scalar() or 0
@@ -157,7 +157,7 @@ async def get_trend(
     from uuid import UUID
 
     # Check cache
-    cache_key = detection_detail_key(id)
+    cache_key = trend_detail_key(id)
     cached = await cache_get(cache_key)
     if cached:
         return TrendOut(**cached)
@@ -167,7 +167,7 @@ async def get_trend(
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid trend ID format")
 
-    result = await db.execute(select(Detection).where(Detection.id == uid))
+    result = await db.execute(select(Trend).where(Trend.id == uid))
     detection = result.scalar_one_or_none()
 
     if not detection:
@@ -211,8 +211,8 @@ async def trend_stage_summary(
 ):
     """Get a summary count of emerging trends by stage."""
     result = await db.execute(
-        select(Detection.stage, func.count(Detection.id))
-        .group_by(Detection.stage)
+        select(Trend.stage, func.count(Trend.id))
+        .group_by(Trend.stage)
     )
 
     summary = {row[0].value: row[1] for row in result.all()}
@@ -245,7 +245,7 @@ async def get_detection_anomalies(
         raise HTTPException(status_code=400, detail="Invalid detection ID format")
 
     # First verify detection exists
-    result = await db.execute(select(Detection).where(Detection.id == uid))
+    result = await db.execute(select(Trend).where(Trend.id == uid))
     detection = result.scalar_one_or_none()
     if not detection:
         raise HTTPException(status_code=404, detail="Detection not found")

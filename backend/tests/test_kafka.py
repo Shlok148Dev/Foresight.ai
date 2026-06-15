@@ -30,12 +30,12 @@ def test_kafka_event_schemas():
     # Test SignalProcessed schema
     processed = SignalProcessed(
         signal_id="sig-123",
-        detection_id="det-456",
+        trend_id="det-456",
         category="Tech"
     )
     p_data = processed.model_dump()
     assert p_data["signal_id"] == "sig-123"
-    assert p_data["detection_id"] == "det-456"
+    assert p_data["trend_id"] == "det-456"
     assert p_data["category"] == "Tech"
     assert isinstance(processed.processed_at, datetime)
 

@@ -13,8 +13,8 @@ from app.cache.redis_cache import (
     cache_delete,
     signal_list_key,
     signal_detail_key,
-    detection_list_key,
-    detection_detail_key,
+    trend_list_key,
+    trend_detail_key,
     user_session_key,
 )
 
@@ -36,17 +36,17 @@ class TestKeyBuilders:
         key = signal_detail_key("abc-123")
         assert key == "signals:detail:abc-123"
 
-    def test_detection_list_key_default(self):
-        key = detection_list_key()
-        assert key == "detections:list:limit=50:offset=0"
+    def test_trend_list_key_default(self):
+        key = trend_list_key()
+        assert key == "trends:list:limit=20:offset=0"
 
-    def test_detection_list_key_with_stage(self):
-        key = detection_list_key(stage="emerging")
+    def test_trend_list_key_with_stage(self):
+        key = trend_list_key(stage="emerging")
         assert "stage=emerging" in key
 
-    def test_detection_detail_key(self):
-        key = detection_detail_key("det-456")
-        assert key == "detections:detail:det-456"
+    def test_trend_detail_key(self):
+        key = trend_detail_key("det-456")
+        assert key == "trends:detail:det-456"
 
     def test_user_session_key(self):
         key = user_session_key("user-789")
