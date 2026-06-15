@@ -13,6 +13,7 @@ import logging, json, os
 
 from app.db.database import init_db, close_db
 from app.cache.redis_cache import close_redis
+from app.services.kafka_producer import kafka_producer
 from app.api.auth import router as auth_router
 from app.api.signals import router as signals_router
 from app.api.detections import router as detections_router
@@ -46,8 +47,10 @@ logger = setup_logging()
 async def lifespan(app: FastAPI):
     logger.info("Foresight backend starting...")
     await init_db()
+    await kafka_producer.start()
     yield
     logger.info("Foresight backend shutting down...")
+    await kafka_producer.stop()
     await close_redis()
     await close_db()
 

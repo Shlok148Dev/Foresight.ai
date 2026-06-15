@@ -110,6 +110,15 @@ async def ingest_signal(
     # Invalidate signal list cache
     await cache_delete_pattern("signals:list*")
 
+    # Publish to Kafka (non-blocking, graceful degradation handled internally)
+    from app.services.kafka_producer import kafka_producer
+    await kafka_producer.publish("raw-signals", {
+        "signal_id": str(signal.id),
+        "text": signal.text,
+        "platform": signal.platform.value,
+        "timestamp": datetime.utcnow().isoformat()
+    })
+
     # Queue for real-time NLP matching
     background_tasks.add_task(_process_signal_async, str(signal.id))
 
