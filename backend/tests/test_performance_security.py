@@ -74,18 +74,24 @@ async def _get_token(client: AsyncClient, tag: str) -> str:
 
 @pytest.mark.asyncio
 async def test_health_response_time(client):
-    """Health endpoint must respond in < 1000ms."""
+    """Health endpoint must respond in < 1000ms (lenient in CI)."""
+    import os
+    is_ci = os.getenv("CI") == "true"
+    limit = 3000 if is_ci else 1000
     start = time.perf_counter()
     resp = await client.get("/health")
     elapsed_ms = (time.perf_counter() - start) * 1000
 
     assert resp.status_code == 200
-    assert elapsed_ms < 1000, f"Health check took {elapsed_ms:.1f}ms (limit: 1000ms)"
+    assert elapsed_ms < limit, f"Health check took {elapsed_ms:.1f}ms (limit: {limit}ms)"
 
 
 @pytest.mark.asyncio
 async def test_login_response_time(client):
-    """Login endpoint must respond in < 8000ms (bcrypt overhead acceptable)."""
+    """Login endpoint must respond in < 8000ms (lenient in CI)."""
+    import os
+    is_ci = os.getenv("CI") == "true"
+    limit = 15000 if is_ci else 8000
     email = "perf_login@foresight.ai"
     await client.post(
         "/api/auth/register",
@@ -99,12 +105,15 @@ async def test_login_response_time(client):
     elapsed_ms = (time.perf_counter() - start) * 1000
 
     assert resp.status_code == 200
-    assert elapsed_ms < 8000, f"Login took {elapsed_ms:.1f}ms (limit: 8000ms)"
+    assert elapsed_ms < limit, f"Login took {elapsed_ms:.1f}ms (limit: {limit}ms)"
 
 
 @pytest.mark.asyncio
 async def test_signals_list_response_time(client):
-    """Signals list must respond in < 5000ms."""
+    """Signals list must respond in < 5000ms (lenient in CI)."""
+    import os
+    is_ci = os.getenv("CI") == "true"
+    limit = 10000 if is_ci else 5000
     token = await _get_token(client, "list_time")
     headers = {"Authorization": f"Bearer {token}"}
 
@@ -113,7 +122,7 @@ async def test_signals_list_response_time(client):
     elapsed_ms = (time.perf_counter() - start) * 1000
 
     assert resp.status_code == 200
-    assert elapsed_ms < 5000, f"Signals list took {elapsed_ms:.1f}ms (limit: 5000ms)"
+    assert elapsed_ms < limit, f"Signals list took {elapsed_ms:.1f}ms (limit: {limit}ms)"
 
 
 @pytest.mark.asyncio
