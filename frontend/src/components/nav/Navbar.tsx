@@ -20,7 +20,7 @@ export default function Navbar() {
         scrolled ? 'border-b border-[var(--color-border)]' : 'border-b border-transparent'
       }`}
     >
-      <div className="max-w-7xl mx-auto px-md h-16 flex items-center justify-between">
+      <div className="max-w-7xl mx-auto px-4 md:px-6 h-16 flex items-center justify-between">
         {/* Left: Brand Logo */}
         <Link href="/" className="flex items-center gap-2 group">
           <span className="font-mono tracking-widest text-lg font-bold text-primary transition-colors duration-200 group-hover:text-[var(--color-accent-primary)]">
@@ -30,7 +30,7 @@ export default function Navbar() {
         </Link>
 
         {/* Center: Navigation Links */}
-        <div className="hidden md:flex items-center gap-lg">
+        <div className="hidden md:flex items-center gap-6">
           <Link
             href="/dashboard"
             className="text-sm font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition-colors duration-200"
@@ -58,7 +58,7 @@ export default function Navbar() {
         </div>
 
         {/* Right: Badge + Avatar */}
-        <div className="flex items-center gap-md">
+        <div className="flex items-center gap-4">
           <span className="text-xs px-2 py-1 rounded bg-[var(--color-bg-elevated)] border border-[var(--color-border)] font-mono text-[var(--color-accent-primary)] font-bold">
             PRO PLAN
           </span>

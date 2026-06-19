@@ -13,14 +13,14 @@ export default function EmergingStrip() {
       <span className="text-xs font-semibold text-[var(--color-text-secondary)] uppercase tracking-wider">
         Emerging Now
       </span>
-      <div className="flex items-center gap-sm overflow-x-auto py-xs scrollbar-none">
+      <div className="flex items-center gap-3 overflow-x-auto py-1 scrollbar-none">
         {emerging.map((trend) => {
           const isSelected = selectedTrendId === trend.id;
           return (
             <button
               key={trend.id}
               onClick={() => selectTrend(trend.id)}
-              className={`flex items-center gap-2 px-md py-1.5 rounded-full text-xs font-medium border font-mono transition-all duration-200 shrink-0 ${
+              className={`flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-medium border font-mono transition-all duration-200 shrink-0 ${
                 isSelected
                   ? 'bg-[var(--color-accent-primary)]/10 border-[var(--color-accent-primary)] text-[var(--color-text-primary)] shadow-[var(--shadow-glow-indigo)]'
                   : 'bg-[var(--color-bg-surface)] border-[var(--color-border)] text-[var(--color-text-secondary)] hover:border-[var(--color-border-active)] hover:text-[var(--color-text-primary)]'

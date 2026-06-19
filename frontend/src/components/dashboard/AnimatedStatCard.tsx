@@ -39,11 +39,11 @@ export default function AnimatedStatCard({
   }, [value, duration]);
 
   return (
-    <div className="bg-[var(--color-bg-surface)] border border-[var(--color-border)] rounded-xl p-md flex flex-col justify-between shadow-sm">
+    <div className="bg-[var(--color-bg-surface)] border border-[var(--color-border)] rounded-xl p-4 flex flex-col justify-between shadow-sm">
       <span className="text-xs font-semibold text-[var(--color-text-secondary)] uppercase tracking-wider">
         {title}
       </span>
-      <div className="flex items-baseline justify-between mt-sm">
+      <div className="flex items-baseline justify-between mt-3">
         <span className="text-2xl font-bold font-mono text-[var(--color-text-primary)]">
           {prefix}{count.toLocaleString()}{suffix}
         </span>

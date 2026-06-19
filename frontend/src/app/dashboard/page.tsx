@@ -71,11 +71,11 @@ export default function Dashboard() {
   return (
     <PageTransition>
       <Navbar />
-      <main className="min-h-screen pt-20 px-md max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-5 gap-md relative">
+      <main className="min-h-screen pt-24 px-4 md:px-6 max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-5 gap-6 relative">
         
         {/* Left Column (3 cols, ~60% on desktop): Sticky 3D Globe */}
         <div className="lg:col-span-3 h-[50vh] lg:h-[calc(100vh-120px)] lg:sticky lg:top-24 bg-[var(--color-bg-surface)] border border-[var(--color-border)] rounded-xl overflow-hidden shadow-2xl flex flex-col justify-between">
-          <div className="p-md border-b border-[var(--color-border)] bg-[#050508]/10 backdrop-blur-sm relative z-10 flex items-center justify-between">
+          <div className="p-6 border-b border-[var(--color-border)] bg-[#050508]/10 backdrop-blur-sm relative z-10 flex items-center justify-between">
             <div>
               <h2 className="text-sm font-bold tracking-wider font-mono text-[var(--color-text-primary)]">
                 GLOBAL SIGNAL MONITOR
@@ -106,10 +106,10 @@ export default function Dashboard() {
         </div>
 
         {/* Right Column (2 cols, ~40% on desktop): Scrollable Feed */}
-        <div className="lg:col-span-2 space-y-md pb-12">
+        <div className="lg:col-span-2 space-y-6 pb-12">
           
           {/* Metrics bar */}
-          <div className="grid grid-cols-3 gap-sm">
+          <div className="grid grid-cols-3 gap-4">
             <AnimatedStatCard title="Trends Today" value={247} badge="+18%" />
             <AnimatedStatCard title="Avg Virality" value={73} badge="High" badgeColor="text-[var(--color-signal-trending)]" />
             <AnimatedStatCard title="Signals/min" value={signalsPerMin} />
@@ -119,7 +119,7 @@ export default function Dashboard() {
           <EmergingStrip />
 
           {/* Signal Feed */}
-          <div className="space-y-sm">
+          <div className="space-y-4">
             <div className="flex items-center justify-between border-b border-[var(--color-border)] pb-2">
               <h3 className="text-xs font-bold font-mono text-[var(--color-text-secondary)] uppercase tracking-wider">
                 Trend Propagation Index
@@ -129,7 +129,7 @@ export default function Dashboard() {
               </span>
             </div>
 
-            <div className="space-y-sm">
+            <div className="space-y-4">
               {!mounted
                 ? Array.from({ length: 6 }).map((_, idx) => (
                     <TrendCardSkeleton key={idx} />
