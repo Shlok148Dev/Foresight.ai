@@ -128,6 +128,13 @@ class Signal(Base):
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     ingested_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
+    # NLP processing columns
+    sentiment = Column(String(50), nullable=True)
+    category = Column(String(100), nullable=True)
+    entities = Column(JSON, default=list)
+    keywords = Column(JSON, default=list)
+    embedding = Column(JSON, default=list)
+
     # Foreign keys
     trend_id = Column(
         Uuid(as_uuid=True), ForeignKey("trends.id"), nullable=True
@@ -307,3 +314,23 @@ class Anomaly(Base):
 
     # Relationship back to detection/trend
     trend = relationship("Trend", back_populates="anomalies")
+
+
+# ── FailedSignal Model (DLQ) ──────────────────────────────────────
+
+class FailedSignal(Base):
+    """
+    Dead-Letter Queue (DLQ) for tracking signal processing failures.
+    Allows inspection and reprocessing of malformed/problematic inputs.
+    """
+    __tablename__ = "failed_signals"
+
+    id = Column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    signal_id = Column(String(100), nullable=True)
+    raw_message = Column(JSON, nullable=False)
+    error_message = Column(Text, nullable=False)
+    failed_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    def __repr__(self) -> str:
+        return f"<FailedSignal {self.id} (signal_id={self.signal_id}) error={self.error_message[:30]}>"
+

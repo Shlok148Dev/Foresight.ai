@@ -146,6 +146,22 @@ class FAISSIndexService:
         results.sort(key=lambda x: x[1])
         return results[:top_k]
 
+    def add_signal(self, signal_dict: Dict, embedding: List[float]) -> None:
+        """Adds a single signal and its embedding to the FAISS index dynamically."""
+        self.embeddings.append(embedding)
+        self.signals.append(signal_dict)
+        if HAS_FAISS and self.index is not None:
+            try:
+                emb_arr = np.array([embedding], dtype=np.float32)
+                self.index.add(emb_arr)
+                logger.debug(f"Added embedding to FAISS index. Total: {self.index.ntotal}")
+            except Exception as e:
+                logger.error(f"Error adding to FAISS index: {e}. Re-building index.")
+                self.build_index(self.embeddings, self.signals)
+        else:
+            # Rebuild fallback/manual structures implicitly
+            pass
+
     async def warmup(self):
         """Loads existing signals from database and builds FAISS index at startup."""
         logger.info("Initializing startup warmup for FAISSIndexService...")
