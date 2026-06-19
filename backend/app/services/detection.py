@@ -394,7 +394,25 @@ async def run_detection_pipeline(
         db.add(detection)
         await db.flush()
         
-        # Broadcast via WebSocket
+        # Publish DetectedTrendMessage to Kafka
+        try:
+            from app.services.kafka_producer import kafka_producer
+            await kafka_producer.publish("detected-trends", {
+                "id": str(detection.id),
+                "topic": topic,
+                "description": detection.description,
+                "stage": stage.value,
+                "confidence": confidence,
+                "signal_count": signal_count,
+                "velocity": round(velocity, 2),
+                "platforms": platforms,
+                "keywords": keywords,
+                "action_prompt": action_prompt
+            })
+        except Exception as ke:
+            logger.warning(f"Failed to publish trend to Kafka: {ke}")
+
+        # Broadcast via WebSocket (new_trend event)
         try:
             from app.api.websocket import manager
             await manager.broadcast({

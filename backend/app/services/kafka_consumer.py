@@ -182,3 +182,25 @@ class SignalConsumer(BaseConsumer):
                 await session.commit()
         except Exception as de:
             logger.error(f"DLQ: Critical failure writing to failed_signals table: {de}")
+
+
+class TrendConsumer(BaseConsumer):
+    """
+    Kafka consumer for detected-trends topic.
+    Broadcasts trend updates over WebSocket connection manager.
+    """
+    def __init__(self) -> None:
+        super().__init__("detected-trends")
+
+    async def process_message(self, message: Any) -> None:
+        logger.info(f"TrendConsumer: Received trend update: {message}")
+        try:
+            from app.api.websocket import manager
+            # Broadcast trend_update event to websocket clients
+            await manager.broadcast({
+                "type": "trend_update",
+                "data": message
+            })
+        except Exception as e:
+            logger.error(f"TrendConsumer: Failed to broadcast trend update: {e}")
+
