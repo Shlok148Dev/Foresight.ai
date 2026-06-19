@@ -1,17 +1,17 @@
 import type { Metadata } from "next";
-import { Inter, Fira_Code } from "next/font/google";
+import { Geist, Geist_Mono } from "next/font/google";
 import { Providers } from "./providers";
 import "./globals.css";
 
-const inter = Inter({
+const geistSans = Geist({
   subsets: ["latin"],
-  variable: "--font-inter",
+  variable: "--font-geist-sans",
   display: "swap",
 });
 
-const firaCode = Fira_Code({
+const geistMono = Geist_Mono({
   subsets: ["latin"],
-  variable: "--font-fira-code",
+  variable: "--font-mono",
   display: "swap",
 });
 
@@ -43,11 +43,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${inter.variable} ${firaCode.variable}`}>
-      <body className="min-h-screen bg-background text-on-background antialiased selection:bg-primary-container selection:text-on-primary-container">
+    <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`} suppressHydrationWarning>
+      <body className="grain grid-bg min-h-screen bg-[#050508] text-[#f8fafc] antialiased">
         <Providers>{children}</Providers>
       </body>
     </html>
   );
 }
-
