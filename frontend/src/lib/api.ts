@@ -83,6 +83,8 @@ export const detectionsApi = {
     api.post(`/trends/run-pipeline?window_hours=${windowHours || 24}`),
 
   stagesSummary: () => api.get("/trends/stages/summary"),
+
+  getForecast: (id: string) => api.get(`/trends/${id}/forecast`),
 };
 
 export const searchApi = {

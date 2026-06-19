@@ -41,6 +41,7 @@ class TrendOut(BaseModel):
     action_prompt: Optional[str]
     first_seen: str
     last_updated: str
+    metadata: Optional[dict] = None
 
     class Config:
         from_attributes = True
@@ -76,6 +77,7 @@ def _trend_to_out(d: Trend) -> TrendOut:
         action_prompt=d.action_prompt,
         first_seen=d.first_seen.isoformat() if d.first_seen else "",
         last_updated=d.last_updated.isoformat() if d.last_updated else "",
+        metadata=d.metadata_ or {},
     )
 
 

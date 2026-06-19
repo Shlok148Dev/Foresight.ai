@@ -48,7 +48,7 @@ class ConnectionManager:
             msg_type = message.get("type")
             if msg_type == "new_signal":
                 channel = "signals"
-            elif msg_type == "new_trend":
+            elif msg_type in ("new_trend", "trend_update", "forecast_update"):
                 channel = "trends"
             elif msg_type == "stats":
                 channel = "stats"

@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { useTrendStore, Trend } from '@/store/trends';
+import { useDetections } from '@/hooks/useSignals';
+import { useRealtimeTrends } from '@/hooks/useRealtimeTrends';
 import Navbar from '@/components/nav/Navbar';
 import PageTransition from '@/components/motion/PageTransition';
 import TrendGlobe from '@/components/3d/TrendGlobe';
@@ -43,19 +45,17 @@ function generateMockTrends(count = 20): Trend[] {
 
 export default function Dashboard() {
   const [mounted, setMounted] = useState(false);
-  const { trends, setTrends, addTrend } = useTrendStore();
+  const { trends, setTrends, selectedTrendId, updateTrend } = useTrendStore();
   const [signalsPerMin, setSignalsPerMin] = useState(1847);
+
+  // Fetch real trends using React Query
+  const { data: detectionsData } = useDetections({ limit: 50 });
+  
+  // Activate live websocket stream listener
+  useRealtimeTrends();
 
   useEffect(() => {
     setMounted(true);
-    // Initialize mock store
-    setTrends(generateMockTrends(20));
-
-    // Simulated real-time WebSocket updates
-    const liveFeedInterval = setInterval(() => {
-      const newTrend = generateMockTrends(1)[0];
-      addTrend(newTrend);
-    }, 8000);
 
     // Signals per minute live indicator update
     const signalInterval = setInterval(() => {
@@ -63,10 +63,50 @@ export default function Dashboard() {
     }, 2000);
 
     return () => {
-      clearInterval(liveFeedInterval);
       clearInterval(signalInterval);
     };
-  }, [setTrends, addTrend]);
+  }, []);
+
+  // Sync REST API trends to the Zustand store
+  useEffect(() => {
+    if (detectionsData?.trends && detectionsData.trends.length > 0) {
+      const mapped = detectionsData.trends.map((t: any) => ({
+        id: t.id,
+        name: t.topic,
+        status: t.stage === 'peaking' || t.stage === 'accelerating' ? 'trending' : (t.stage === 'declining' ? 'declining' : 'emerging'),
+        virality_score: t.metadata?.virality_score || Math.floor(t.velocity * 10) || 15,
+        confidence: t.confidence,
+        platforms: t.platforms || [],
+        signal_count: t.signal_count || 0,
+        first_seen: t.first_seen,
+        description: t.description,
+      }));
+      setTrends(mapped);
+    } else if (mounted && (!detectionsData?.trends || detectionsData.trends.length === 0)) {
+      // Fallback to mock data if DB has no trends yet
+      setTrends(generateMockTrends(20));
+    }
+  }, [detectionsData, setTrends, mounted]);
+
+  // Dynamically fetch forecast for clicked/selected trend
+  useEffect(() => {
+    if (!selectedTrendId) return;
+
+    // Async fetch forecast details
+    import('@/lib/api').then(({ detectionsApi }) => {
+      detectionsApi.getForecast(selectedTrendId)
+        .then((res) => {
+          if (res.data && res.data.status === 'success') {
+            updateTrend(selectedTrendId, {
+              virality_score: res.data.virality_score,
+              peak_day: res.data.peak_day,
+              mainstream_eta: res.data.mainstream_eta,
+            });
+          }
+        })
+        .catch((err) => console.error('Failed to fetch trend forecast:', err));
+    });
+  }, [selectedTrendId, updateTrend]);
 
   return (
     <PageTransition>
