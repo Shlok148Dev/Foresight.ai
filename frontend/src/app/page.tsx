@@ -1,127 +1,403 @@
-"use client";
+'use client';
 
-import React from "react";
-import Link from "next/link";
-import { Eye, Radar, LineChart, Zap, ArrowRight } from "lucide-react";
+import { motion } from 'framer-motion';
+import Link from 'next/link';
+import Navbar from '@/components/nav/Navbar';
+import PageTransition from '@/components/motion/PageTransition';
+import TrendGlobe from '@/components/3d/TrendGlobe';
+import {
+  TrendingUp,
+  Cpu,
+  Shield,
+  Zap,
+  MessageSquare,
+  Globe,
+  ChevronDown,
+  Check,
+} from 'lucide-react';
+import { useEffect, useState } from 'react';
 
-export default function LandingPage() {
+export default function Home() {
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
   return (
-    <div className="min-h-screen bg-background text-on-surface font-sans selection:bg-primary-container selection:text-on-primary-container">
-      {/* Top Navigation */}
-      <header className="w-full fixed top-0 left-0 z-50 glass-panel border-b-0 h-16 flex justify-between items-center px-lg">
-        <div className="flex items-center gap-sm text-xl font-bold text-primary">
-          <Eye className="w-6 h-6" />
-          <span>Foresight</span>
-        </div>
-        <div className="hidden md:flex gap-lg text-on-surface-variant text-sm font-medium">
-          <Link href="#features" className="hover:text-primary transition-colors">Features</Link>
-          <Link href="#how-it-works" className="hover:text-primary transition-colors">How it Works</Link>
-          <Link href="#pricing" className="hover:text-primary transition-colors">Pricing</Link>
-        </div>
-        <div>
-          <Link href="/login" className="text-on-surface-variant text-sm font-medium hover:text-primary mr-md transition-colors">
-            Log In
-          </Link>
-          <Link href="/signup" className="btn-primary px-lg py-sm rounded text-sm font-bold">
-            Get Started
-          </Link>
-        </div>
-      </header>
-
+    <PageTransition>
+      <Navbar />
+      
       {/* Hero Section */}
-      <section className="relative pt-[120px] pb-xxl px-gutter min-h-[921px] flex flex-col justify-center items-center text-center overflow-hidden">
-        {/* Abstract Background Element */}
-        <div className="absolute inset-0 z-0 opacity-20 pointer-events-none flex justify-center items-center">
-          <div className="w-[800px] h-[800px] rounded-full bg-primary-container blur-[150px] mix-blend-screen" />
+      <section className="relative min-h-screen flex flex-col items-center justify-center overflow-hidden px-4 text-center pt-24 pb-12">
+        {/* Globe Background */}
+        <div className="absolute inset-0 z-0 pointer-events-none select-none opacity-50">
+          {mounted && <TrendGlobe interactive={false} opacity={0.6} />}
         </div>
-        
-        <div className="relative z-10 max-w-container-max mx-auto w-full">
-          <h1 className="text-4xl md:text-6xl font-bold text-on-surface mb-md tracking-tight leading-tight">
-            See trends before they break out
-          </h1>
-          <p className="text-lg text-on-surface-variant max-w-[600px] mx-auto mb-xl leading-relaxed">
-            Predictive trend intelligence powered by AI. Stay ahead of the curve with real-time analysis of global signals.
-          </p>
-          
-          <div className="flex flex-col sm:flex-row gap-md justify-center items-center mb-xxl">
-            <Link href="/signup" className="btn-primary px-xl py-md rounded-lg text-lg font-semibold flex items-center gap-2 w-full sm:w-auto justify-center">
-              Start Exploring
-              <ArrowRight className="w-5 h-5" />
+
+        {/* Hero Content */}
+        <div className="relative z-10 max-w-4xl flex flex-col items-center gap-6">
+          {/* Eyebrow */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.2, duration: 0.6 }}
+            className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-300 text-xs font-mono tracking-wider uppercase"
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-indigo-400 pulse-dot" />
+            Signal Intelligence Platform
+          </motion.div>
+
+          {/* Heading */}
+          <motion.h1
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.4, duration: 0.6 }}
+            className="text-4xl sm:text-6xl lg:text-7xl font-extrabold leading-tight tracking-tight text-slate-100"
+          >
+            Predict trends{' '}
+            <span className="bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-400 bg-clip-text text-transparent">
+              before they happen.
+            </span>
+          </motion.h1>
+
+          {/* Subheading */}
+          <motion.p
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.6, duration: 0.6 }}
+            className="text-base sm:text-lg text-slate-400 max-w-xl leading-relaxed mt-2"
+          >
+            Foresight monitors 50+ digital platforms and gives you 1–3 weeks of advance warning before a trend reaches mainstream.
+          </motion.p>
+
+          {/* CTA Buttons */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.8, duration: 0.6 }}
+            className="flex flex-col sm:flex-row gap-4 mt-6 w-full sm:w-auto px-4"
+          >
+            <Link
+              href="/signup"
+              className="bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-3 px-8 rounded-xl shadow-[0_0_20px_rgba(99,102,241,0.3)] hover:shadow-[0_0_30px_rgba(99,102,241,0.5)] transition-all duration-300 text-sm"
+            >
+              Get early access →
             </Link>
-          </div>
-          
-          {/* Trend Visualization Graphic */}
-          <div className="w-full max-w-[900px] mx-auto h-[300px] md:h-[400px] glass-panel rounded-xl flex items-end p-md relative overflow-hidden">
-            <svg className="w-full h-full" preserveAspectRatio="none" viewBox="0 0 1000 300">
-              {/* Grid Lines */}
-              <path d="M0,50 L1000,50 M0,100 L1000,100 M0,150 L1000,150 M0,200 L1000,200 M0,250 L1000,250" fill="none" opacity="0.5" stroke="#2D3748" strokeWidth="1" />
-              {/* Lines */}
-              <path className="animated-line" d="M0,280 C200,280 300,150 500,200 C700,250 800,80 1000,40" fill="none" stroke="#0ECDC4" strokeWidth="4" style={{ animationDelay: '0.2s' }} />
-              <path className="animated-line" d="M0,290 C250,290 350,220 500,240 C650,260 750,120 1000,90" fill="none" stroke="#454a67" strokeWidth="3" style={{ animationDelay: '0.6s' }} />
-              <path className="animated-line" d="M0,270 C150,260 250,180 400,210 C550,240 700,150 1000,120" fill="none" stroke="#859492" strokeDasharray="5,5" strokeWidth="2" style={{ animationDelay: '1s' }} />
-              {/* Glow */}
-              <path d="M0,280 C200,280 300,150 500,200 C700,250 800,80 1000,40 L1000,300 L0,300 Z" fill="url(#gradient-teal)" opacity="0.1" />
-              <defs>
-                <linearGradient id="gradient-teal" x1="0%" x2="0%" y1="0%" y2="100%">
-                  <stop offset="0%" stopColor="#0ECDC4" stopOpacity="1" />
-                  <stop offset="100%" stopColor="#0ECDC4" stopOpacity="0" />
-                </linearGradient>
-              </defs>
-            </svg>
-          </div>
+            <Link
+              href="#features"
+              className="bg-slate-900/80 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 text-slate-300 font-semibold py-3 px-8 rounded-xl backdrop-blur-sm transition-all duration-300 text-sm"
+            >
+              See how it works
+            </Link>
+          </motion.div>
+
+          {/* Social Proof */}
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 1.0, duration: 0.6 }}
+            className="flex items-center gap-3 mt-8"
+          >
+            <div className="flex -space-x-2">
+              {['T', 'F', 'D', 'R', 'H'].map((char, i) => (
+                <div
+                  key={i}
+                  className="w-8 h-8 rounded-full border-2 border-slate-950 bg-slate-900 flex items-center justify-center font-mono text-[10px] font-bold text-indigo-400"
+                >
+                  {char}
+                </div>
+              ))}
+            </div>
+            <span className="text-xs text-slate-400 font-mono">
+              Trusted by 10,000+ analysts
+            </span>
+          </motion.div>
+        </div>
+
+        {/* Scroll Indicator */}
+        <div className="absolute bottom-8 left-1/2 -translate-x-1/2 animate-bounce opacity-40">
+          <ChevronDown className="w-6 h-6 text-slate-400" />
         </div>
       </section>
 
       {/* Features Section */}
-      <section id="features" className="py-xxl px-gutter max-w-container-max mx-auto">
-        <h2 className="text-3xl md:text-4xl font-bold text-on-surface text-center mb-xl">
-          Core Intelligence Capabilities
-        </h2>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-lg">
-          <div className="glass-panel p-lg rounded-xl interactive-card flex flex-col gap-md">
-            <div className="w-12 h-12 rounded-lg bg-surface-variant flex items-center justify-center text-primary">
-              <Radar className="w-8 h-8" />
+      <section id="features" className="py-24 max-w-7xl mx-auto px-6 border-t border-slate-900">
+        <div className="text-center mb-16 space-y-3">
+          <p className="text-xs tracking-[0.2em] uppercase text-indigo-400 font-mono font-bold">
+            Core Features
+          </p>
+          <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-100">
+            Everything you need to predict cultural shifts
+          </h2>
+          <p className="text-slate-400 max-w-lg mx-auto text-sm">
+            Harness real-time data ingestion, multi-agent modeling, and vector similarities to unlock unmatched signal clarity.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+          {/* Card 1 */}
+          <div className="p-6 rounded-2xl bg-slate-900/40 border border-slate-800/80 hover:border-indigo-500/30 hover:bg-slate-900/60 transition-all duration-300 group shadow-sm">
+            <div className="w-10 h-10 rounded-lg bg-indigo-500/10 flex items-center justify-center mb-6 border border-indigo-500/20 text-indigo-400 group-hover:scale-110 transition-transform">
+              <TrendingUp className="w-5 h-5" />
             </div>
-            <h3 className="text-xl font-semibold text-on-surface">Early Detection</h3>
-            <p className="text-base text-on-surface-variant flex-grow">
-              Scan millions of data points across global networks to identify weak signals before they become mainstream noise.
+            <h3 className="font-bold text-lg text-slate-100 mb-2">
+              Virality Tracking
+            </h3>
+            <p className="text-sm text-slate-400 leading-relaxed">
+              Track custom virality propagation scores mapped directly in 3D across multi-platform networks.
             </p>
           </div>
-          <div className="glass-panel p-lg rounded-xl interactive-card flex flex-col gap-md">
-            <div className="w-12 h-12 rounded-lg bg-surface-variant flex items-center justify-center text-primary">
-              <LineChart className="w-8 h-8" />
+
+          {/* Card 2 */}
+          <div className="p-6 rounded-2xl bg-slate-900/40 border border-slate-800/80 hover:border-indigo-500/30 hover:bg-slate-900/60 transition-all duration-300 group shadow-sm">
+            <div className="w-10 h-10 rounded-lg bg-indigo-500/10 flex items-center justify-center mb-6 border border-indigo-500/20 text-indigo-400 group-hover:scale-110 transition-transform">
+              <Cpu className="w-5 h-5" />
             </div>
-            <h3 className="text-xl font-semibold text-on-surface">Accurate Predictions</h3>
-            <p className="text-base text-on-surface-variant flex-grow">
-              Our proprietary ML models weigh historical context against real-time momentum to forecast trajectory with high precision.
+            <h3 className="font-bold text-lg text-slate-100 mb-2">
+              NLP Clustering
+            </h3>
+            <p className="text-sm text-slate-400 leading-relaxed">
+              Leverage custom DBSCAN algorithms to aggregate raw posts and categorize high-growth keywords automatically.
             </p>
           </div>
-          <div className="glass-panel p-lg rounded-xl interactive-card flex flex-col gap-md">
-            <div className="w-12 h-12 rounded-lg bg-surface-variant flex items-center justify-center text-primary">
-              <Zap className="w-8 h-8" />
+
+          {/* Card 3 */}
+          <div className="p-6 rounded-2xl bg-slate-900/40 border border-slate-800/80 hover:border-indigo-500/30 hover:bg-slate-900/60 transition-all duration-300 group shadow-sm">
+            <div className="w-10 h-10 rounded-lg bg-indigo-500/10 flex items-center justify-center mb-6 border border-indigo-500/20 text-indigo-400 group-hover:scale-110 transition-transform">
+              <Zap className="w-5 h-5" />
             </div>
-            <h3 className="text-xl font-semibold text-on-surface">Real-Time Insights</h3>
-            <p className="text-base text-on-surface-variant flex-grow">
-              Access dashboards that update at the speed of the internet, ensuring you never miss critical shifts in your industry.
+            <h3 className="font-bold text-lg text-slate-100 mb-2">
+              Real-time Simulation
+            </h3>
+            <p className="text-sm text-slate-400 leading-relaxed">
+              Model signal speeds and velocity vectors using background Kafka queues and live WebSocket broadcasts.
             </p>
+          </div>
+
+          {/* Card 4 */}
+          <div className="p-6 rounded-2xl bg-slate-900/40 border border-slate-800/80 hover:border-indigo-500/30 hover:bg-slate-900/60 transition-all duration-300 group shadow-sm">
+            <div className="w-10 h-10 rounded-lg bg-indigo-500/10 flex items-center justify-center mb-6 border border-indigo-500/20 text-indigo-400 group-hover:scale-110 transition-transform">
+              <Globe className="w-5 h-5" />
+            </div>
+            <h3 className="font-bold text-lg text-slate-100 mb-2">
+              Multi-Platform Ingest
+            </h3>
+            <p className="text-sm text-slate-400 leading-relaxed">
+              Aggregate signal metrics from Reddit, Twitter, Discord, Hacker News, and TikTok in standard contracts.
+            </p>
+          </div>
+
+          {/* Card 5 */}
+          <div className="p-6 rounded-2xl bg-slate-900/40 border border-slate-800/80 hover:border-indigo-500/30 hover:bg-slate-900/60 transition-all duration-300 group shadow-sm">
+            <div className="w-10 h-10 rounded-lg bg-indigo-500/10 flex items-center justify-center mb-6 border border-indigo-500/20 text-indigo-400 group-hover:scale-110 transition-transform">
+              <MessageSquare className="w-5 h-5" />
+            </div>
+            <h3 className="font-bold text-lg text-slate-100 mb-2">
+              MiroFish LLM Alerts
+            </h3>
+            <p className="text-sm text-slate-400 leading-relaxed">
+              Employ zero-cost structured analysis summaries directly integrated with our predictive LLM models.
+            </p>
+          </div>
+
+          {/* Card 6 */}
+          <div className="p-6 rounded-2xl bg-slate-900/40 border border-slate-800/80 hover:border-indigo-500/30 hover:bg-slate-900/60 transition-all duration-300 group shadow-sm">
+            <div className="w-10 h-10 rounded-lg bg-indigo-500/10 flex items-center justify-center mb-6 border border-indigo-500/20 text-indigo-400 group-hover:scale-110 transition-transform">
+              <Shield className="w-5 h-5" />
+            </div>
+            <h3 className="font-bold text-lg text-slate-100 mb-2">
+              Predictive Alerts
+            </h3>
+            <p className="text-sm text-slate-400 leading-relaxed">
+              Receive notifications for anomaly surges and velocity surges immediately via local browser hot toasts.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* How It Works Section */}
+      <section className="py-24 max-w-7xl mx-auto px-6 border-t border-slate-900 bg-slate-900/20 rounded-3xl my-12 border border-slate-800/50">
+        <div className="text-center mb-16 space-y-3">
+          <p className="text-xs tracking-[0.2em] uppercase text-indigo-400 font-mono font-bold">
+            How It Works
+          </p>
+          <h2 className="text-3xl font-extrabold text-slate-100">
+            A three-step predictive workflow
+          </h2>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-12 relative">
+          {/* Step 1 */}
+          <div className="flex flex-col items-center text-center px-4">
+            <div className="w-12 h-12 rounded-full bg-slate-900 border border-slate-800 flex items-center justify-center font-mono font-bold text-lg mb-6 text-indigo-400">
+              1
+            </div>
+            <h3 className="font-bold text-lg text-slate-100 mb-3">
+              Ingest
+            </h3>
+            <p className="text-sm text-slate-400 leading-relaxed">
+              We monitor across 50+ channels to capture posts and metrics concurrently.
+            </p>
+          </div>
+
+          {/* Step 2 */}
+          <div className="flex flex-col items-center text-center px-4">
+            <div className="w-12 h-12 rounded-full bg-slate-900 border border-slate-800 flex items-center justify-center font-mono font-bold text-lg mb-6 text-indigo-400">
+              2
+            </div>
+            <h3 className="font-bold text-lg text-slate-100 mb-3">
+              Analyze
+            </h3>
+            <p className="text-sm text-slate-400 leading-relaxed">
+              Custom DBSCAN clusters raw text into coherent high-velocity trends.
+            </p>
+          </div>
+
+          {/* Step 3 */}
+          <div className="flex flex-col items-center text-center px-4">
+            <div className="w-12 h-12 rounded-full bg-slate-900 border border-slate-800 flex items-center justify-center font-mono font-bold text-lg mb-6 text-indigo-400">
+              3
+            </div>
+            <h3 className="font-bold text-lg text-slate-100 mb-3">
+              Predict
+            </h3>
+            <p className="text-sm text-slate-400 leading-relaxed">
+              Calculate mainstream ETA and map propagation vectors across the 3D globe.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Pricing Section */}
+      <section className="py-24 max-w-7xl mx-auto px-6 border-t border-slate-900">
+        <div className="text-center mb-16 space-y-3">
+          <p className="text-xs tracking-[0.2em] uppercase text-indigo-400 font-mono font-bold">
+            Pricing
+          </p>
+          <h2 className="text-3xl font-extrabold text-slate-100">
+            Simple pricing for advanced foresight
+          </h2>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 items-stretch max-w-5xl mx-auto">
+          {/* Free Tier */}
+          <div className="p-8 rounded-2xl bg-slate-900/40 border border-slate-800 flex flex-col justify-between hover:border-slate-700 transition-colors duration-300">
+            <div className="space-y-4">
+              <h3 className="font-bold text-lg text-slate-100 font-mono uppercase tracking-wider text-slate-400">
+                Free
+              </h3>
+              <p className="text-4xl font-extrabold font-mono text-slate-100">$0</p>
+              <div className="h-[1px] bg-slate-800 my-4" />
+              <ul className="space-y-3 text-sm text-slate-400">
+                <li className="flex items-center gap-2.5">
+                  <Check className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>5 basic platforms tracking</span>
+                </li>
+                <li className="flex items-center gap-2.5">
+                  <Check className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>Standard 2D Dashboard</span>
+                </li>
+                <li className="flex items-center gap-2.5">
+                  <Check className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>Limited search queries</span>
+                </li>
+              </ul>
+            </div>
+            <Link
+              href="/signup"
+              className="mt-8 block w-full text-center border border-slate-800 hover:border-slate-700 transition-colors duration-300 py-3 rounded-xl text-sm font-semibold text-slate-200"
+            >
+              Start free
+            </Link>
+          </div>
+
+          {/* Pro Tier (Popular) */}
+          <div className="p-8 rounded-2xl bg-slate-900/50 border-2 border-indigo-500/80 flex flex-col justify-between relative shadow-[0_0_30px_rgba(99,102,241,0.15)] hover:shadow-[0_0_30px_rgba(99,102,241,0.25)] transition-all duration-300">
+            <div className="absolute top-0 right-1/2 translate-x-1/2 -translate-y-1/2 bg-indigo-500 text-white text-[10px] font-bold font-mono px-3 py-1 rounded-full uppercase tracking-wider">
+              Most Popular
+            </div>
+            <div className="space-y-4">
+              <h3 className="font-bold text-lg text-slate-100 font-mono uppercase tracking-wider">
+                Pro
+              </h3>
+              <p className="text-4xl font-extrabold font-mono text-slate-100">
+                $29<span className="text-sm font-normal text-slate-400">/mo</span>
+              </p>
+              <div className="h-[1px] bg-slate-800 my-4" />
+              <ul className="space-y-3 text-sm text-slate-300">
+                <li className="flex items-center gap-2.5">
+                  <Check className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>50+ platforms tracking</span>
+                </li>
+                <li className="flex items-center gap-2.5">
+                  <Check className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>Interactive 3D globe visualization</span>
+                </li>
+                <li className="flex items-center gap-2.5">
+                  <Check className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>Real-time WebSocket alerts</span>
+                </li>
+                <li className="flex items-center gap-2.5">
+                  <Check className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>MiroFish analysis logs</span>
+                </li>
+              </ul>
+            </div>
+            <Link
+              href="/signup"
+              className="mt-8 block w-full text-center bg-indigo-600 hover:bg-indigo-500 hover:shadow-[var(--shadow-glow-indigo)] transition-all duration-300 py-3 rounded-xl text-sm font-semibold text-white"
+            >
+              Get started
+            </Link>
+          </div>
+
+          {/* Enterprise Tier */}
+          <div className="p-8 rounded-2xl bg-slate-900/40 border border-slate-800 flex flex-col justify-between hover:border-slate-700 transition-colors duration-300">
+            <div className="space-y-4">
+              <h3 className="font-bold text-lg text-slate-100 font-mono uppercase tracking-wider text-slate-400">
+                Enterprise
+              </h3>
+              <p className="text-4xl font-extrabold font-mono text-slate-100">Custom</p>
+              <div className="h-[1px] bg-slate-800 my-4" />
+              <ul className="space-y-3 text-sm text-slate-400">
+                <li className="flex items-center gap-2.5">
+                  <Check className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>Unlimited platforms tracking</span>
+                </li>
+                <li className="flex items-center gap-2.5">
+                  <Check className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>Dedicated Kafka streaming consumer</span>
+                </li>
+                <li className="flex items-center gap-2.5">
+                  <Check className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>SLA uptime guarantees</span>
+                </li>
+              </ul>
+            </div>
+            <Link
+              href="/signup"
+              className="mt-8 block w-full text-center border border-slate-800 hover:border-slate-700 transition-colors duration-300 py-3 rounded-xl text-sm font-semibold text-slate-200"
+            >
+              Contact sales
+            </Link>
           </div>
         </div>
       </section>
 
       {/* Footer */}
-      <footer className="w-full bg-background text-primary text-sm border-t border-outline-variant flex flex-col md:flex-row justify-between items-center py-lg px-xl mt-xxl">
-        <div className="text-xs font-bold uppercase tracking-wide text-on-surface-variant mb-md md:mb-0">
-          © 2026 Foresight Predictive Intelligence
+      <footer className="border-t border-slate-900 py-16 text-center text-xs text-slate-500 font-mono space-y-6">
+        <div className="flex justify-center items-center gap-6">
+          <Link href="/dashboard" className="hover:text-slate-300 transition-colors">Dashboard</Link>
+          <span>•</span>
+          <Link href="#features" className="hover:text-slate-300 transition-colors">Features</Link>
+          <span>•</span>
+          <Link href="/signup" className="hover:text-slate-300 transition-colors">Get Started</Link>
         </div>
-        <div className="flex flex-wrap gap-md justify-center">
-          <Link href="#" className="text-on-surface-variant hover:text-primary transition-colors">About</Link>
-          <Link href="#" className="text-on-surface-variant hover:text-primary transition-colors">Pricing</Link>
-          <Link href="#" className="text-on-surface-variant hover:text-primary transition-colors">Docs</Link>
-          <Link href="https://github.com/Shlok148Dev/Foresight.ai" className="text-on-surface-variant hover:text-primary transition-colors">GitHub</Link>
-          <Link href="#" className="text-on-surface-variant hover:text-primary transition-colors">Twitter</Link>
-          <Link href="#" className="text-on-surface-variant hover:text-primary transition-colors">Email</Link>
-        </div>
+        <p>
+          © {new Date().getFullYear()} FORESIGHT.AI. Built by Shlok Tiwari.
+        </p>
       </footer>
-    </div>
+    </PageTransition>
   );
 }
