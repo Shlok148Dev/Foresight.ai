@@ -204,3 +204,25 @@ class TrendConsumer(BaseConsumer):
         except Exception as e:
             logger.error(f"TrendConsumer: Failed to broadcast trend update: {e}")
 
+
+class ForecastConsumer(BaseConsumer):
+    """
+    Kafka consumer for trend-forecasts topic.
+    Broadcasts forecast updates over WebSocket connection manager.
+    """
+    def __init__(self) -> None:
+        super().__init__("trend-forecasts")
+
+    async def process_message(self, message: Any) -> None:
+        logger.info(f"ForecastConsumer: Received forecast update: {message}")
+        try:
+            from app.api.websocket import manager
+            # Broadcast forecast_update event to websocket clients
+            await manager.broadcast({
+                "type": "forecast_update",
+                "data": message
+            })
+        except Exception as e:
+            logger.error(f"ForecastConsumer: Failed to broadcast forecast update: {e}")
+
+

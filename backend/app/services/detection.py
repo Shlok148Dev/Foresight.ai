@@ -16,6 +16,7 @@ Follows Technical Bible §3.1 — NLP Pipeline specification.
 import re
 import logging
 import math
+import asyncio
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 from uuid import UUID
@@ -430,6 +431,16 @@ async def run_detection_pipeline(
         # Link signals to this detection
         for signal in cluster_signals:
             signal.trend_id = detection.id
+
+        # Commit changes so that the background forecasting service can read the linked signals
+        await db.commit()
+
+        # Trigger Prophet forecasting asynchronously in the background
+        try:
+            from app.services.forecasting import forecasting_service
+            asyncio.create_task(forecasting_service.generate_trend_forecast(str(detection.id)))
+        except Exception as fe:
+            logger.warning(f"Failed to trigger background forecasting for trend {detection.id}: {fe}")
 
         new_detections.append(detection)
         logger.info(

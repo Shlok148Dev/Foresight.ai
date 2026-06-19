@@ -55,9 +55,59 @@ async def lifespan(app: FastAPI):
         await faiss_index_service.warmup()
     except Exception as e:
         logger.error(f"Failed to run embeddings warmup: {e}")
+
+    # Wire and start ingestion and consumer services
+    from app.services.connectors.orchestrator import ingestion_orchestrator
+    from app.services.kafka_consumer import SignalConsumer, TrendConsumer, ForecastConsumer
+
+    app.state.signal_consumer = SignalConsumer()
+    app.state.trend_consumer = TrendConsumer()
+    app.state.forecast_consumer = ForecastConsumer()
+
+    try:
+        await ingestion_orchestrator.start()
+    except Exception as e:
+        logger.error(f"Failed to start ingestion orchestrator: {e}")
+
+    try:
+        await app.state.signal_consumer.start()
+    except Exception as e:
+        logger.error(f"Failed to start SignalConsumer: {e}")
+
+    try:
+        await app.state.trend_consumer.start()
+    except Exception as e:
+        logger.error(f"Failed to start TrendConsumer: {e}")
+
+    try:
+        await app.state.forecast_consumer.start()
+    except Exception as e:
+        logger.error(f"Failed to start ForecastConsumer: {e}")
         
     yield
     logger.info("Foresight backend shutting down...")
+    
+    # Stop ingestion and consumer services
+    try:
+        await ingestion_orchestrator.stop()
+    except Exception as e:
+        logger.error(f"Failed to stop ingestion orchestrator: {e}")
+
+    try:
+        await app.state.forecast_consumer.stop()
+    except Exception as e:
+        logger.error(f"Failed to stop ForecastConsumer: {e}")
+
+    try:
+        await app.state.trend_consumer.stop()
+    except Exception as e:
+        logger.error(f"Failed to stop TrendConsumer: {e}")
+
+    try:
+        await app.state.signal_consumer.stop()
+    except Exception as e:
+        logger.error(f"Failed to stop SignalConsumer: {e}")
+
     await kafka_producer.stop()
     await close_redis()
     await close_db()
