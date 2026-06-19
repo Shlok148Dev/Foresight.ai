@@ -16,6 +16,7 @@ Follows Technical Bible §3.1 — NLP Pipeline specification.
 import re
 import logging
 import math
+import asyncio
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 from uuid import UUID
@@ -394,7 +395,25 @@ async def run_detection_pipeline(
         db.add(detection)
         await db.flush()
         
-        # Broadcast via WebSocket
+        # Publish DetectedTrendMessage to Kafka
+        try:
+            from app.services.kafka_producer import kafka_producer
+            await kafka_producer.publish("detected-trends", {
+                "id": str(detection.id),
+                "topic": topic,
+                "description": detection.description,
+                "stage": stage.value,
+                "confidence": confidence,
+                "signal_count": signal_count,
+                "velocity": round(velocity, 2),
+                "platforms": platforms,
+                "keywords": keywords,
+                "action_prompt": action_prompt
+            })
+        except Exception as ke:
+            logger.warning(f"Failed to publish trend to Kafka: {ke}")
+
+        # Broadcast via WebSocket (new_trend event)
         try:
             from app.api.websocket import manager
             await manager.broadcast({
@@ -412,6 +431,16 @@ async def run_detection_pipeline(
         # Link signals to this detection
         for signal in cluster_signals:
             signal.trend_id = detection.id
+
+        # Commit changes so that the background forecasting service can read the linked signals
+        await db.commit()
+
+        # Trigger Prophet forecasting asynchronously in the background
+        try:
+            from app.services.forecasting import forecasting_service
+            asyncio.create_task(forecasting_service.generate_trend_forecast(str(detection.id)))
+        except Exception as fe:
+            logger.warning(f"Failed to trigger background forecasting for trend {detection.id}: {fe}")
 
         new_detections.append(detection)
         logger.info(

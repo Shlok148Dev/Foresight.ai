@@ -3,7 +3,7 @@
 import { Canvas, useFrame } from '@react-three/fiber'
 import { OrbitControls, Html } from '@react-three/drei'
 import { EffectComposer, Bloom } from '@react-three/postprocessing'
-import { useRef, useMemo, useState, Suspense } from 'react'
+import { useRef, useMemo, useState, useEffect, Suspense } from 'react'
 import * as THREE from 'three'
 import { useTrendStore } from '@/store/trends'
 
@@ -244,6 +244,61 @@ export default function TrendGlobe({
   interactive?: boolean
   opacity?: number
 }) {
+  const [hasWebGL, setHasWebGL] = useState(true)
+
+  useEffect(() => {
+    try {
+      const canvas = document.createElement('canvas')
+      const support = !!(
+        window.WebGLRenderingContext &&
+        (canvas.getContext('webgl') || canvas.getContext('experimental-webgl'))
+      )
+      setHasWebGL(support)
+    } catch (e) {
+      setHasWebGL(false)
+    }
+  }, [])
+
+  if (!hasWebGL) {
+    return (
+      <div
+        style={{
+          width: '100%',
+          height: '100%',
+          opacity,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          background: 'transparent',
+          position: 'relative',
+        }}
+      >
+        {/* Beautiful 2D SVG Globe Fallback for Non-WebGL/Headless Environments */}
+        <svg
+          viewBox="0 0 200 200"
+          className="w-4/5 h-4/5 text-indigo-500/20 animate-[spin_120s_linear_infinite]"
+          style={{ maxWidth: '300px', maxHeight: '300px' }}
+        >
+          <circle cx="100" cy="100" r="80" fill="none" stroke="currentColor" strokeWidth="1" strokeDasharray="4,4" />
+          <circle cx="100" cy="100" r="60" fill="none" stroke="currentColor" strokeWidth="0.5" />
+          <circle cx="100" cy="100" r="40" fill="none" stroke="currentColor" strokeWidth="0.5" />
+          <path d="M20,100 L180,100" stroke="currentColor" strokeWidth="0.5" />
+          <path d="M100,20 L100,180" stroke="currentColor" strokeWidth="0.5" />
+          {/* pulsing nodes */}
+          <circle cx="60" cy="60" r="4" fill="#10b981" className="animate-pulse" />
+          <circle cx="60" cy="60" r="3" fill="#10b981" />
+          <circle cx="140" cy="80" r="4" fill="#f59e0b" className="animate-pulse" />
+          <circle cx="140" cy="80" r="3" fill="#f59e0b" />
+          <circle cx="90" cy="140" r="4" fill="#ef4444" className="animate-pulse" />
+          <circle cx="90" cy="140" r="3" fill="#ef4444" />
+        </svg>
+        <div className="absolute text-[10px] font-mono text-[var(--color-text-secondary)] bg-[var(--color-bg-surface)]/80 px-2 py-1 rounded border border-[var(--color-border)] bottom-4">
+          2D Telemetry Mode
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div
       style={{

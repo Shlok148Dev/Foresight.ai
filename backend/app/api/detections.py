@@ -14,7 +14,7 @@ from datetime import datetime
 import logging
 
 from app.db.database import get_db
-from app.models.database import Trend, SpreadStage, User
+from app.models.database import Trend, SpreadStage, User, Forecast
 from app.services.auth import get_current_user
 from app.schemas.anomaly import AnomalyResponse
 from app.cache.redis_cache import (
@@ -41,6 +41,7 @@ class TrendOut(BaseModel):
     action_prompt: Optional[str]
     first_seen: str
     last_updated: str
+    metadata: Optional[dict] = None
 
     class Config:
         from_attributes = True
@@ -76,6 +77,7 @@ def _trend_to_out(d: Trend) -> TrendOut:
         action_prompt=d.action_prompt,
         first_seen=d.first_seen.isoformat() if d.first_seen else "",
         last_updated=d.last_updated.isoformat() if d.last_updated else "",
+        metadata=d.metadata_ or {},
     )
 
 
@@ -270,13 +272,58 @@ async def get_detection_anomalies(
 
 # ── Route Stubs (Phase 3 Targets) ──────────────────────────────
 
-@router.get("/{id}/forecast", status_code=status.HTTP_501_NOT_IMPLEMENTED)
+@router.get("/{id}/forecast")
 async def get_trend_forecast(
     id: str,
+    db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    """Get 21-day virality forecast array (Stub - Phase 3)."""
-    return {"status": "not_implemented", "available_in": "phase-3"}
+    """Get 21-day Prophet prediction forecast."""
+    from uuid import UUID
+    try:
+        uid = UUID(id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid trend ID format")
+
+    # Verify trend exists
+    trend_result = await db.execute(select(Trend).where(Trend.id == uid))
+    trend = trend_result.scalar_one_or_none()
+    if not trend:
+        raise HTTPException(status_code=404, detail="Trend not found")
+
+    result = await db.execute(
+        select(Forecast)
+        .where(Forecast.trend_id == uid)
+        .order_by(Forecast.forecast_date.asc())
+    )
+    forecasts = result.scalars().all()
+
+    if not forecasts:
+        return {
+            "status": "insufficient_data",
+            "message": "Forecast available once more signal history accumulates",
+            "trend_id": id,
+            "predictions": []
+        }
+
+    return {
+        "status": "success",
+        "trend_id": id,
+        "topic": trend.topic,
+        "virality_score": trend.metadata_.get("virality_score") if trend.metadata_ else None,
+        "peak_day": trend.metadata_.get("predicted_peak_day") if trend.metadata_ else None,
+        "mainstream_eta": trend.metadata_.get("mainstream_eta") if trend.metadata_ else None,
+        "predictions": [
+            {
+                "date": f.forecast_date.strftime("%Y-%m-%d"),
+                "predicted_mentions": f.predicted_mentions,
+                "predicted_stage": f.predicted_stage.value if f.predicted_stage else None,
+                "confidence_lower": f.confidence_lower,
+                "confidence_upper": f.confidence_upper
+            }
+            for f in forecasts
+        ]
+    }
 
 
 @router.get("/{id}/propagation", status_code=status.HTTP_501_NOT_IMPLEMENTED)
