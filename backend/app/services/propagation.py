@@ -11,6 +11,7 @@ import torch.nn.functional as F
 from torch_geometric.data import Data
 from torch_geometric.nn import SAGEConv
 
+from sqlalchemy import select
 from app.db.database import async_session_factory
 from app.models.database import Signal, Trend, Propagation
 
