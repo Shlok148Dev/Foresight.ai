@@ -363,3 +363,65 @@ def fit_statsforecast_theta(df: pd.DataFrame) -> pd.DataFrame:
     
     return pred_df
 
+
+def fit_lstm_and_transformer(df: pd.DataFrame) -> tuple:
+    """
+    Fits NeuralForecast LSTM and TFT (Transformer) models and predicts the next 21 days.
+    If a global checkpoint is available at app/models/neuralforecast_checkpoint.pkl, it loads it.
+    Otherwise, it falls back to training a fast-fit model on the fly.
+    """
+    if len(df) < 14:
+        raise ValueError(f"Neural models require at least 14 data points (received {len(df)})")
+        
+    import os
+    import pickle
+    from neuralforecast import NeuralForecast
+    from neuralforecast.models import LSTM, TFT
+    
+    df_nf = df.copy()
+    df_nf["unique_id"] = "trend"
+    
+    checkpoint_path = os.path.join(os.path.dirname(__file__), "../models/neuralforecast_checkpoint.pkl")
+    nf = None
+    
+    if os.path.exists(checkpoint_path):
+        try:
+            logger.info("NeuralForecast: Loading global model checkpoint...")
+            with open(checkpoint_path, "rb") as f:
+                nf = pickle.load(f)
+        except Exception as e:
+            logger.warning(f"NeuralForecast: Failed to load global checkpoint: {e}. Falling back to on-the-fly training.")
+            
+    if nf is None:
+        logger.warning("NeuralForecast: No global model checkpoint found. Training a fast-fit model on the fly.")
+        input_size = max(5, min(10, len(df) - 5))
+        models = [
+            LSTM(h=21, max_steps=5, scaler_type='robust', input_size=input_size),
+            TFT(h=21, max_steps=5, scaler_type='robust', input_size=input_size)
+        ]
+        nf = NeuralForecast(models=models, freq="D")
+        nf.fit(df_nf)
+        
+    pred = nf.predict(df_nf).reset_index()
+    
+    # Extract predictions for LSTM
+    lstm_df = pd.DataFrame({
+        "ds": pred["ds"],
+        "yhat": pred["LSTM"]
+    })
+    yhat_lstm = lstm_df["yhat"].values
+    lstm_df["yhat_lower"] = np.maximum(0.0, yhat_lstm * 0.8)
+    lstm_df["yhat_upper"] = yhat_lstm * 1.2 + 2.0
+    
+    # Extract predictions for TFT (Transformer)
+    tft_df = pd.DataFrame({
+        "ds": pred["ds"],
+        "yhat": pred["TFT"]
+    })
+    yhat_tft = tft_df["yhat"].values
+    tft_df["yhat_lower"] = np.maximum(0.0, yhat_tft * 0.8)
+    tft_df["yhat_upper"] = yhat_tft * 1.2 + 2.0
+    
+    return lstm_df, tft_df
+
+
