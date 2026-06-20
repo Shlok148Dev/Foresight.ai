@@ -70,18 +70,10 @@ async def test_run_trend_pipeline_empty(client, auth_headers):
 
 @pytest.mark.asyncio
 async def test_trend_stubs_501(client, auth_headers):
-    """Route stubs return 501 not implemented."""
-    for path in ["propagation"]:
+    """Route stubs return 404 for implemented forecasting, propagation, and anomalies endpoints on non-existent trends."""
+    for path in ["forecast", "propagation", "anomalies"]:
         resp = await client.get(
             f"/api/trends/00000000-0000-0000-0000-000000000000/{path}",
             headers=auth_headers
         )
-        assert resp.status_code == 501
-        assert resp.json()["status"] == "not_implemented"
-
-    # forecast is now implemented in Phase 2, returning 404 for non-existent trend
-    resp = await client.get(
-        "/api/trends/00000000-0000-0000-0000-000000000000/forecast",
-        headers=auth_headers
-    )
-    assert resp.status_code == 404
+        assert resp.status_code == 404

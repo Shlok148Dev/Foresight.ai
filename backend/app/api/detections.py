@@ -293,7 +293,7 @@ async def get_trend_forecast(
 
     result = await db.execute(
         select(Forecast)
-        .where(Forecast.trend_id == uid)
+        .where(Forecast.trend_id == uid, Forecast.model_version == "ensemble-combined")
         .order_by(Forecast.forecast_date.asc())
     )
     forecasts = result.scalars().all()

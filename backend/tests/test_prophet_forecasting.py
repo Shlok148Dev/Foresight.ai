@@ -85,7 +85,7 @@ async def test_forecasting_trending_series(db_session, client, auth_headers):
         
         # Verify forecast saved to DB
         db_forecasts = await db_session.execute(
-            select(Forecast).where(Forecast.trend_id == trend_id)
+            select(Forecast).where(Forecast.trend_id == trend_id, Forecast.model_version == "ensemble-combined")
         )
         records = db_forecasts.scalars().all()
         assert len(records) == 21

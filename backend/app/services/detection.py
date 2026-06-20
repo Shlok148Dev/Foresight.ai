@@ -223,10 +223,12 @@ def hdbscan_cluster(
     from sklearn.cluster import HDBSCAN
     
     effective_min_cluster_size = max(2, min(min_cluster_size, len(vectors)))
+    min_samples_val = 1 if len(vectors) < 10 else None
     
     try:
         clusterer = HDBSCAN(
             min_cluster_size=effective_min_cluster_size,
+            min_samples=min_samples_val,
             metric="cosine",
             cluster_selection_epsilon=0.1
         )
@@ -236,6 +238,7 @@ def hdbscan_cluster(
         try:
             clusterer = HDBSCAN(
                 min_cluster_size=effective_min_cluster_size,
+                min_samples=min_samples_val,
                 metric="euclidean"
             )
             labels = clusterer.fit_predict(X).tolist()
