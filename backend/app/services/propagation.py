@@ -1,27 +1,26 @@
 import logging
 import math
-import numpy as np
-import networkx as nx
-from typing import List, Dict, Any, Tuple
+from typing import Any
 from uuid import UUID
-from datetime import datetime, timezone
 
+import networkx as nx
+import numpy as np
 import torch
 import torch.nn.functional as F
-from torch_geometric.data import Data
+from sqlalchemy import select
 from torch_geometric.nn import SAGEConv
 
-from sqlalchemy import select
 from app.db.database import async_session_factory
-from app.models.database import Signal, Trend, Propagation
+from app.models.database import Propagation, Signal
 
 logger = logging.getLogger("foresight.propagation")
 
-def get_community_id(sig: Any) -> Tuple[str, str]:
+
+def get_community_id(sig: Any) -> tuple[str, str]:
     """Helper to extract community ID and platform name from signal metadata."""
     platform = sig.platform.value if hasattr(sig.platform, "value") else str(sig.platform)
     meta = sig.metadata_ or {}
-    
+
     if platform == "reddit":
         sub = meta.get("subreddit")
         if sub:
@@ -41,7 +40,8 @@ def get_community_id(sig: Any) -> Tuple[str, str]:
     else:
         return platform.capitalize(), platform
 
-def build_propagation_graph(signals: List[Any]) -> Dict[str, Any]:
+
+def build_propagation_graph(signals: list[Any]) -> dict[str, Any]:
     """
     Groups signals by community/platform and builds a directed propagation graph
     where edges follow chronological ordering.
@@ -56,11 +56,7 @@ def build_propagation_graph(signals: List[Any]) -> Dict[str, Any]:
             continue
         comm_id, platform = get_community_id(sig)
         if comm_id not in community_signals:
-            community_signals[comm_id] = {
-                "id": comm_id,
-                "platform": platform,
-                "signals": []
-            }
+            community_signals[comm_id] = {"id": comm_id, "platform": platform, "signals": []}
         community_signals[comm_id]["signals"].append(sig)
 
     # Construct nodes list with features
@@ -76,14 +72,16 @@ def build_propagation_graph(signals: List[Any]) -> Dict[str, Any]:
         times = [s.created_at for s in sigs if s.created_at]
         first_seen = min(times)
         delay_hours = (first_seen - earliest_time).total_seconds() / 3600.0
-        
-        nodes.append({
-            "id": comm_id,
-            "platform": data["platform"],
-            "volume": len(sigs),
-            "first_seen_hours": round(delay_hours, 2),
-            "first_seen_at": first_seen.isoformat()
-        })
+
+        nodes.append(
+            {
+                "id": comm_id,
+                "platform": data["platform"],
+                "volume": len(sigs),
+                "first_seen_hours": round(delay_hours, 2),
+                "first_seen_at": first_seen.isoformat(),
+            }
+        )
 
     # Sort nodes chronologically
     nodes = sorted(nodes, key=lambda n: n["first_seen_hours"])
@@ -95,22 +93,19 @@ def build_propagation_graph(signals: List[Any]) -> Dict[str, Any]:
         for j in range(i + 1, len(nodes)):
             source = nodes[i]
             target = nodes[j]
-            
+
             # Simple semantic similarity proxy * time decay
             time_delay = target["first_seen_hours"] - source["first_seen_hours"]
             decay = math.exp(-time_delay / 24.0)  # half-life of 24h
-            
+
             # Semantic similarity placeholder (since we don't calculate raw embeddings here)
-            similarity = 0.8  
+            similarity = 0.8
             weight = round(similarity * decay, 3)
-            
-            edges.append({
-                "source": source["id"],
-                "target": target["id"],
-                "weight": weight
-            })
+
+            edges.append({"source": source["id"], "target": target["id"], "weight": weight})
 
     return {"nodes": nodes, "edges": edges}
+
 
 # GraphSAGE Model Definition in PyTorch Geometric
 class GraphSAGEModel(torch.nn.Module):
@@ -126,7 +121,8 @@ class GraphSAGEModel(torch.nn.Module):
         x = self.conv2(x, edge_index)
         return torch.sigmoid(x)  # Map to [0, 1] as influence score
 
-def analyze_influence_and_critical_path(graph_data: Dict[str, Any]) -> Dict[str, Any]:
+
+def analyze_influence_and_critical_path(graph_data: dict[str, Any]) -> dict[str, Any]:
     """
     Computes node influence scores using GraphSAGE and identifies the critical propagation path
     using Dijkstra's shortest path with inverse-influence edge weights.
@@ -147,25 +143,45 @@ def analyze_influence_and_critical_path(graph_data: Dict[str, Any]) -> Dict[str,
         x_data.append([float(node["volume"]), float(node["first_seen_hours"])])
     x = torch.tensor(x_data, dtype=torch.float)
 
+    # Normalize node features to range [0, 1] to prevent sigmoid saturation in forward pass
+    x_norm = x.clone()
+    max_vol = x_norm[:, 0].max()
+    max_time = x_norm[:, 1].max()
+
+    x_norm[:, 0] = x_norm[:, 0] / (max_vol + 1e-5)
+    if max_time > 0:
+        x_norm[:, 1] = x_norm[:, 1] / (max_time + 1e-5)
+
     # Edge index
     edge_index_data = []
     for edge in edges:
         s_idx = node_id_to_idx[edge["source"]]
         t_idx = node_id_to_idx[edge["target"]]
         edge_index_data.append([s_idx, t_idx])
-        
+
     if edge_index_data:
         edge_index = torch.tensor(edge_index_data, dtype=torch.long).t().contiguous()
     else:
         edge_index = torch.empty((2, 0), dtype=torch.long)
 
-    # Fit GraphSAGE (self-supervised dummy step to update weights or run initialized forward pass)
-    # GraphSAGE computes influence based on local neighborhood aggregation
+    # Fit GraphSAGE (self-supervised optimization loop to predict normalized volume from neighborhood)
     model = GraphSAGEModel(in_channels=2, out_channels=1)
+
+    # Target is normalized node volume
+    target = x[:, 0:1] / (max_vol + 1e-5)
+    optimizer = torch.optim.Adam(model.parameters(), lr=0.02)
+
+    model.train()
+    for _ in range(25):
+        optimizer.zero_grad()
+        out = model(x_norm, edge_index)
+        loss = F.mse_loss(out, target)
+        loss.backward()
+        optimizer.step()
+
     model.eval()
-    
     with torch.no_grad():
-        influence_t = model(x, edge_index)
+        influence_t = model(x_norm, edge_index)
         influence_scores = influence_t.flatten().tolist()
 
     # Assign influence scores to nodes
@@ -187,16 +203,22 @@ def analyze_influence_and_critical_path(graph_data: Dict[str, Any]) -> Dict[str,
             G.add_edge(edge["source"], edge["target"], weight=cost, source_edge=edge)
 
         # Critical path source: earliest node (first in list)
-        # Critical path target: highest volume node
         origin = nodes[0]["id"]
+
+        # Critical path target: highest volume node (excluding origin if origin has max volume)
         max_vol_node = max(nodes, key=lambda n: n["volume"])["id"]
+        if origin == max_vol_node:
+            # Fallback to the latest chronological node
+            dest_node = nodes[-1]["id"]
+        else:
+            dest_node = max_vol_node
 
         try:
-            if origin != max_vol_node and nx.has_path(G, origin, max_vol_node):
-                path = nx.shortest_path(G, source=origin, target=max_vol_node, weight="weight")
-                
+            if origin != dest_node and nx.has_path(G, origin, dest_node):
+                path = nx.shortest_path(G, source=origin, target=dest_node, weight="weight")
+
                 # Mark path edges as critical
-                path_edges = set(zip(path[:-1], path[1:]))
+                path_edges = set(zip(path[:-1], path[1:], strict=False))
                 for edge in edges:
                     if (edge["source"], edge["target"]) in path_edges:
                         edge["is_critical"] = True
@@ -212,21 +234,23 @@ def analyze_influence_and_critical_path(graph_data: Dict[str, Any]) -> Dict[str,
 
     return {"nodes": nodes, "edges": edges}
 
-async def save_propagation_graph(trend_id: str, graph_data: Dict[str, Any], session) -> None:
+
+async def save_propagation_graph(trend_id: str, graph_data: dict[str, Any], session) -> None:
     """Saves or updates the propagation record for a trend."""
     from sqlalchemy import delete
+
     trend_uuid = UUID(trend_id)
-    
+
     # Clean old records
     await session.execute(delete(Propagation).where(Propagation.trend_id == trend_uuid))
-    
+
     # Calculate virality proxy coefficient
     nodes = graph_data.get("nodes", [])
     edges = graph_data.get("edges", [])
     virality = 0.0
     if nodes:
         virality = float(np.mean([n.get("influence", 0.5) for n in nodes]) * len(nodes))
-        
+
     p_rec = Propagation(
         trend_id=trend_uuid,
         agent_count=len(nodes) * 50,
@@ -235,32 +259,31 @@ async def save_propagation_graph(trend_id: str, graph_data: Dict[str, Any], sess
         simulation_data=graph_data,
         virality_coefficient=round(virality, 2),
         decay_probability=0.15,
-        mainstream_eta_hours=24.0
+        mainstream_eta_hours=24.0,
     )
     session.add(p_rec)
     await session.commit()
 
-async def run_propagation_pipeline(trend_id: str) -> Dict[str, Any]:
+
+async def run_propagation_pipeline(trend_id: str) -> dict[str, Any]:
     """Retrieves trend's signals, builds and scores propagation graph, and saves it."""
     async with async_session_factory() as session:
         trend_uuid = UUID(trend_id)
-        
+
         # Fetch signals
         res = await session.execute(
-            select(Signal)
-            .where(Signal.trend_id == trend_uuid)
-            .order_by(Signal.created_at.asc())
+            select(Signal).where(Signal.trend_id == trend_uuid).order_by(Signal.created_at.asc())
         )
         signals = res.scalars().all()
-        
+
         if not signals:
             return {"nodes": [], "edges": []}
-            
+
         # 1. Construction
         graph_data = build_propagation_graph(signals)
         # 2. GraphSAGE + Dijkstra
         graph_data = analyze_influence_and_critical_path(graph_data)
         # 3. Save
         await save_propagation_graph(trend_id, graph_data, session)
-        
+
         return graph_data

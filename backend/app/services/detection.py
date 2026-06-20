@@ -13,18 +13,17 @@ This is the brain of Foresight — turns raw signals into actionable trend detec
 Follows Technical Bible §3.1 — NLP Pipeline specification.
 """
 
-import re
+import asyncio
 import logging
 import math
-import asyncio
+import re
 from datetime import datetime, timedelta, timezone
-from typing import Optional
 from uuid import UUID
 
-from sqlalchemy import select, func, and_
+from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.database import Signal, Trend, SpreadStage, PlatformType
+from app.models.database import Signal, SpreadStage, Trend
 
 logger = logging.getLogger("foresight.detection")
 
@@ -33,20 +32,132 @@ logger = logging.getLogger("foresight.detection")
 
 # Common stop words to filter out during keyword extraction
 STOP_WORDS = {
-    "the", "a", "an", "is", "are", "was", "were", "be", "been", "being",
-    "have", "has", "had", "do", "does", "did", "will", "would", "could",
-    "should", "may", "might", "shall", "can", "need", "dare", "ought",
-    "used", "to", "of", "in", "for", "on", "with", "at", "by", "from",
-    "as", "into", "through", "during", "before", "after", "above", "below",
-    "between", "out", "off", "over", "under", "again", "further", "then",
-    "once", "here", "there", "when", "where", "why", "how", "all", "each",
-    "every", "both", "few", "more", "most", "other", "some", "such", "no",
-    "nor", "not", "only", "own", "same", "so", "than", "too", "very",
-    "just", "but", "and", "or", "if", "this", "that", "these", "those",
-    "it", "its", "i", "me", "my", "we", "our", "you", "your", "he", "him",
-    "she", "her", "they", "them", "their", "what", "which", "who", "whom",
-    "up", "about", "get", "like", "think", "know", "see", "come", "make",
-    "also", "amp", "https", "http", "www", "com", "rt", "via",
+    "the",
+    "a",
+    "an",
+    "is",
+    "are",
+    "was",
+    "were",
+    "be",
+    "been",
+    "being",
+    "have",
+    "has",
+    "had",
+    "do",
+    "does",
+    "did",
+    "will",
+    "would",
+    "could",
+    "should",
+    "may",
+    "might",
+    "shall",
+    "can",
+    "need",
+    "dare",
+    "ought",
+    "used",
+    "to",
+    "of",
+    "in",
+    "for",
+    "on",
+    "with",
+    "at",
+    "by",
+    "from",
+    "as",
+    "into",
+    "through",
+    "during",
+    "before",
+    "after",
+    "above",
+    "below",
+    "between",
+    "out",
+    "off",
+    "over",
+    "under",
+    "again",
+    "further",
+    "then",
+    "once",
+    "here",
+    "there",
+    "when",
+    "where",
+    "why",
+    "how",
+    "all",
+    "each",
+    "every",
+    "both",
+    "few",
+    "more",
+    "most",
+    "other",
+    "some",
+    "such",
+    "no",
+    "nor",
+    "not",
+    "only",
+    "own",
+    "same",
+    "so",
+    "than",
+    "too",
+    "very",
+    "just",
+    "but",
+    "and",
+    "or",
+    "if",
+    "this",
+    "that",
+    "these",
+    "those",
+    "it",
+    "its",
+    "i",
+    "me",
+    "my",
+    "we",
+    "our",
+    "you",
+    "your",
+    "he",
+    "him",
+    "she",
+    "her",
+    "they",
+    "them",
+    "their",
+    "what",
+    "which",
+    "who",
+    "whom",
+    "up",
+    "about",
+    "get",
+    "like",
+    "think",
+    "know",
+    "see",
+    "come",
+    "make",
+    "also",
+    "amp",
+    "https",
+    "http",
+    "www",
+    "com",
+    "rt",
+    "via",
 }
 
 
@@ -75,6 +186,7 @@ def tokenize(text: str) -> list[str]:
 
 
 # ── TF-IDF Vectorization (Pure Python — no sklearn dependency for speed) ─────
+
 
 def compute_tfidf(documents: list[list[str]]) -> tuple[list[dict[str, float]], dict[str, float]]:
     """
@@ -119,8 +231,8 @@ def cosine_similarity(vec_a: dict[str, float], vec_b: dict[str, float]) -> float
         return 0.0
 
     dot_product = sum(vec_a[t] * vec_b[t] for t in common_terms)
-    norm_a = math.sqrt(sum(v ** 2 for v in vec_a.values()))
-    norm_b = math.sqrt(sum(v ** 2 for v in vec_b.values()))
+    norm_a = math.sqrt(sum(v**2 for v in vec_a.values()))
+    norm_b = math.sqrt(sum(v**2 for v in vec_b.values()))
 
     if norm_a == 0 or norm_b == 0:
         return 0.0
@@ -128,6 +240,7 @@ def cosine_similarity(vec_a: dict[str, float], vec_b: dict[str, float]) -> float
 
 
 # ── DBSCAN Clustering (Pure Python) ──────────────────────────────
+
 
 def dbscan_cluster(
     vectors: list[dict[str, float]],
@@ -204,27 +317,33 @@ def hdbscan_cluster(
     """
     if not vectors:
         return []
-        
+
     import numpy as np
-    from sklearn.cluster import HDBSCAN, DBSCAN
-    
+    from sklearn.cluster import DBSCAN, HDBSCAN
+
     # Get all unique terms to define vocabulary
     vocabulary = sorted(list(set(term for v in vectors for term in v.keys())))
     if not vocabulary:
         return [-1] * len(vectors)
-        
+
     term_to_idx = {term: idx for idx, term in enumerate(vocabulary)}
-    
+
     n_samples = len(vectors)
     n_features = len(vocabulary)
     X = np.zeros((n_samples, n_features))
     for i, v in enumerate(vectors):
         for term, val in v.items():
             X[i, term_to_idx[term]] = val
-            
-    # For small datasets (less than 15 samples), HDBSCAN is extremely unstable.
-    # Fall back directly to DBSCAN to ensure stable clustering on small/mock data.
+
+    # For small datasets (less than 15 samples), HDBSCAN's density profile estimation
+    # becomes mathematically unstable because there are too few points to establish a hierarchy
+    # of core distances, which results in collapsing all points to noise outliers (-1).
+    # We explicitly route to DBSCAN for this small-N case, which is a simpler density clustering algorithm.
     if len(vectors) < 15:
+        logger.info(
+            f"Clustering: Input size ({len(vectors)} samples) is below the threshold of 15 required "
+            f"for hierarchical density estimation (HDBSCAN). Explicitly using DBSCAN for small-N clustering."
+        )
         try:
             dbscan = DBSCAN(eps=0.8, min_samples=min_cluster_size, metric="cosine")
             return dbscan.fit_predict(X).tolist()
@@ -237,13 +356,13 @@ def hdbscan_cluster(
 
     effective_min_cluster_size = max(2, min(min_cluster_size, len(vectors)))
     min_samples_val = 1 if len(vectors) < 10 else None
-    
+
     try:
         clusterer = HDBSCAN(
             min_cluster_size=effective_min_cluster_size,
             min_samples=min_samples_val,
             metric="cosine",
-            cluster_selection_epsilon=0.1
+            cluster_selection_epsilon=0.1,
         )
         labels = clusterer.fit_predict(X).tolist()
     except Exception as e:
@@ -252,7 +371,7 @@ def hdbscan_cluster(
             clusterer = HDBSCAN(
                 min_cluster_size=effective_min_cluster_size,
                 min_samples=min_samples_val,
-                metric="euclidean"
+                metric="euclidean",
             )
             labels = clusterer.fit_predict(X).tolist()
         except Exception as ee:
@@ -262,7 +381,7 @@ def hdbscan_cluster(
                 labels = dbscan.fit_predict(X).tolist()
             except Exception:
                 labels = [-1] * len(vectors)
-                
+
     # If HDBSCAN classified everything as noise (-1) but we have enough vectors,
     # run DBSCAN as a final safety fallback to avoid losing potential clusters.
     if len(labels) > 0 and all(l == -1 for l in labels):
@@ -271,12 +390,12 @@ def hdbscan_cluster(
             labels = dbscan.fit_predict(X).tolist()
         except Exception:
             pass
-            
+
     return labels
 
 
-
 # ── Keyword Extraction ───────────────────────────────────────────
+
 
 def extract_keywords(
     documents: list[list[str]], idf: dict[str, float], top_k: int = 10
@@ -298,8 +417,7 @@ def extract_keywords(
 
     # Score each term: tf * idf
     scores = {
-        term: (count / total_terms) * idf.get(term, 0)
-        for term, count in aggregate_tf.items()
+        term: (count / total_terms) * idf.get(term, 0) for term, count in aggregate_tf.items()
     }
 
     # Sort by score and return top K
@@ -308,6 +426,7 @@ def extract_keywords(
 
 
 # ── Spread Stage Classification ──────────────────────────────────
+
 
 def classify_stage(signal_count: int, velocity: float) -> SpreadStage:
     """
@@ -347,6 +466,7 @@ def compute_confidence(signal_count: int, velocity: float, platform_count: int) 
 
 
 # ── Main Detection Pipeline ─────────────────────────────────────
+
 
 async def run_detection_pipeline(
     db: AsyncSession,
@@ -433,26 +553,26 @@ async def run_detection_pipeline(
         stage = classify_stage(signal_count, velocity)
         confidence = compute_confidence(signal_count, velocity, len(platforms))
         action_prompt = _generate_action_prompt(topic, stage, velocity)
-        
+
         # --- PHASE 2 AI/ML ENHANCEMENTS ---
         try:
+            from app.api.websocket import manager
             from app.services.llm_orchestration import trend_analyzer
             from app.services.mirofish_integration import mirofish_simulator
-            from app.api.websocket import manager
-            
+
             signal_dict = {
                 "text": cluster_signals[0].text if cluster_signals else "",
                 "entities": keywords,
                 "keywords": keywords,
-                "confidence": int(confidence * 100)
+                "confidence": int(confidence * 100),
             }
-            
-            # Trend analysis via LLM 
+
+            # Trend analysis via LLM
             llm_analysis = await trend_analyzer.analyze_trend(signal_dict)
             if llm_analysis and llm_analysis.get("trend_name"):
                 topic = llm_analysis.get("trend_name", topic)
                 action_prompt = llm_analysis.get("forecast", action_prompt)
-                
+
             # MiroFish Simulation
             simulation = mirofish_simulator.simulate_trend_spread(signal_dict)
             if simulation and simulation.get("virality_coefficient"):
@@ -476,37 +596,44 @@ async def run_detection_pipeline(
         )
         db.add(detection)
         await db.flush()
-        
+
         # Publish DetectedTrendMessage to Kafka
         try:
             from app.services.kafka_producer import kafka_producer
-            await kafka_producer.publish("detected-trends", {
-                "id": str(detection.id),
-                "topic": topic,
-                "description": detection.description,
-                "stage": stage.value,
-                "confidence": confidence,
-                "signal_count": signal_count,
-                "velocity": round(velocity, 2),
-                "platforms": platforms,
-                "keywords": keywords,
-                "action_prompt": action_prompt
-            })
+
+            await kafka_producer.publish(
+                "detected-trends",
+                {
+                    "id": str(detection.id),
+                    "topic": topic,
+                    "description": detection.description,
+                    "stage": stage.value,
+                    "confidence": confidence,
+                    "signal_count": signal_count,
+                    "velocity": round(velocity, 2),
+                    "platforms": platforms,
+                    "keywords": keywords,
+                    "action_prompt": action_prompt,
+                },
+            )
         except Exception as ke:
             logger.warning(f"Failed to publish trend to Kafka: {ke}")
 
         # Broadcast via WebSocket (new_trend event)
         try:
             from app.api.websocket import manager
-            await manager.broadcast({
-                "type": "new_trend",
-                "data": {
-                    "id": str(detection.id),
-                    "topic": topic,
-                    "stage": stage.value,
-                    "confidence": confidence
+
+            await manager.broadcast(
+                {
+                    "type": "new_trend",
+                    "data": {
+                        "id": str(detection.id),
+                        "topic": topic,
+                        "stage": stage.value,
+                        "confidence": confidence,
+                    },
                 }
-            })
+            )
         except Exception:
             pass
 
@@ -519,15 +646,17 @@ async def run_detection_pipeline(
 
         # Trigger forecasting, propagation, and anomaly detection asynchronously in the background
         try:
+            from app.services.anomaly_detection import detect_anomalies_for_trend
             from app.services.forecasting import forecasting_service
             from app.services.propagation import run_propagation_pipeline
-            from app.services.anomaly_detection import detect_anomalies_for_trend
-            
+
             asyncio.create_task(forecasting_service.generate_trend_forecast(str(detection.id)))
             asyncio.create_task(run_propagation_pipeline(str(detection.id)))
             asyncio.create_task(detect_anomalies_for_trend(str(detection.id)))
         except Exception as fe:
-            logger.warning(f"Failed to trigger background analysis tasks for trend {detection.id}: {fe}")
+            logger.warning(
+                f"Failed to trigger background analysis tasks for trend {detection.id}: {fe}"
+            )
 
         new_detections.append(detection)
         logger.info(
@@ -535,8 +664,10 @@ async def run_detection_pipeline(
             f"| signals={signal_count} | velocity={velocity:.1f}/h | conf={confidence:.2f}"
         )
 
-    logger.info(f"Pipeline complete: {len(new_detections)} detections created, "
-                f"{sum(1 for l in labels if l == -1)} signals classified as noise")
+    logger.info(
+        f"Pipeline complete: {len(new_detections)} detections created, "
+        f"{sum(1 for l in labels if l == -1)} signals classified as noise"
+    )
 
     return new_detections
 
@@ -555,7 +686,8 @@ def _generate_action_prompt(topic: str, stage: SpreadStage, velocity: float) -> 
 
 # ── Single Signal Processing ────────────────────────────────────
 
-async def process_single_signal(signal_id: str, db: AsyncSession) -> Optional[Trend]:
+
+async def process_single_signal(signal_id: str, db: AsyncSession) -> Trend | None:
     """
     Process a single signal — attempt to match it to existing detections.
     If no match found, the signal remains unassigned until the batch pipeline runs.
@@ -600,7 +732,9 @@ async def process_single_signal(signal_id: str, db: AsyncSession) -> Optional[Tr
             signal.trend_id = detection.id
             detection.signal_count = (detection.signal_count or 0) + 1
             detection.last_updated = datetime.now(timezone.utc)
-            logger.info(f"Signal {signal_id} matched to detection '{detection.topic}' (overlap={overlap_ratio:.2f})")
+            logger.info(
+                f"Signal {signal_id} matched to detection '{detection.topic}' (overlap={overlap_ratio:.2f})"
+            )
             return detection
 
     logger.debug(f"Signal {signal_id} — no matching detection found, awaiting batch pipeline")
