@@ -184,8 +184,8 @@ async def seed_data():
         print(f"Successfully generated {len(forecasts)} forecasts. Displaying breakdown:")
         models_present = set()
         for f in forecasts[:10]: # Print first 10 forecast points
-            print(f"  Date: {f.forecast_date.date()} | Predicted Volume: {f.predicted_value:.2f} | Model: '{f.model_name}'")
-            models_present.add(f.model_name)
+            print(f"  Date: {f.forecast_date.date()} | Predicted Volume: {f.predicted_mentions:.2f} | Model: '{f.model_version}'")
+            models_present.add(f.model_version)
         print(f"  Total distinct models contributing to forecasting: {models_present}")
         print("\n")
 
