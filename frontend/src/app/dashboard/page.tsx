@@ -88,12 +88,13 @@ export default function Dashboard() {
     }
   }, [detectionsData, setTrends, mounted]);
 
-  // Dynamically fetch forecast for clicked/selected trend
+  // Dynamically fetch details for clicked/selected trend
   useEffect(() => {
     if (!selectedTrendId) return;
 
-    // Async fetch forecast details
+    // Async fetch details
     import('@/lib/api').then(({ detectionsApi }) => {
+      // 1. Forecast
       detectionsApi.getForecast(selectedTrendId)
         .then((res) => {
           if (res.data && res.data.status === 'success') {
@@ -105,6 +106,31 @@ export default function Dashboard() {
           }
         })
         .catch((err) => console.error('Failed to fetch trend forecast:', err));
+
+      // 2. Propagation Graph
+      detectionsApi.getPropagation(selectedTrendId)
+        .then((res) => {
+          if (res.data && res.data.status === 'success') {
+            updateTrend(selectedTrendId, {
+              propagationData: {
+                nodes: res.data.nodes || [],
+                edges: res.data.edges || [],
+              }
+            });
+          }
+        })
+        .catch((err) => console.error('Failed to fetch propagation data:', err));
+
+      // 3. Anomalies
+      detectionsApi.getAnomalies(selectedTrendId)
+        .then((res) => {
+          if (res.data && res.data.status === 'success') {
+            updateTrend(selectedTrendId, {
+              anomaliesData: res.data.anomalies || [],
+            });
+          }
+        })
+        .catch((err) => console.error('Failed to fetch anomalies:', err));
     });
   }, [selectedTrendId, updateTrend]);
 

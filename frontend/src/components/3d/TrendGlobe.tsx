@@ -86,8 +86,17 @@ function GlobeMesh() {
       material.uniforms.uTime.value = clock.elapsedTime
   })
 
+  const selectTrend = useTrendStore(s => s.selectTrend)
+
   return (
-    <mesh ref={meshRef} material={material}>
+    <mesh 
+      ref={meshRef} 
+      material={material}
+      onClick={(e) => {
+        e.stopPropagation()
+        selectTrend(null)
+      }}
+    >
       <sphereGeometry args={[1, 64, 64]} />
     </mesh>
   )
@@ -105,6 +114,194 @@ function Atmosphere() {
         side={THREE.BackSide}
       />
     </mesh>
+  )
+}
+
+// --- Platform Colors mapping for premium community themes ---
+const PLATFORM_COLORS: Record<string, string> = {
+  reddit: '#ff4500',      // Red-Orange
+  twitter: '#1da1f2',     // Cyan
+  discord: '#5865f2',     // Blurple
+  hackernews: '#ff6600',  // Orange
+  tiktok: '#ff0050',      // Hot Pink
+  youtube: '#ff0000',     // Red
+  default: '#6366f1',     // Indigo
+}
+
+// --- Deterministic hash offset helper to cluster sub-communities around base platform coordinates ---
+function getDeterministicOffset(id: string): [number, number] {
+  let hash = 0
+  for (let i = 0; i < id.length; i++) {
+    hash = id.charCodeAt(i) + ((hash << 5) - hash)
+  }
+  const latOffset = ((hash & 0xFF) / 255) * 8 - 4
+  const lonOffset = (((hash >> 8) & 0xFF) / 255) * 8 - 4
+  return [latOffset, lonOffset]
+}
+
+// --- Animated/Pulsing Critical Path Edge or standard edge ---
+function PropagationEdge({ p1, p2, isCritical }: { p1: THREE.Vector3; p2: THREE.Vector3; isCritical: boolean }) {
+  const lineRef = useRef<THREE.Line>(null)
+  
+  const points = useMemo(() => {
+    const mid = p1.clone().add(p2).normalize()
+    const dist = p1.distanceTo(p2)
+    const elevation = 1.01 + dist * 0.18
+    mid.multiplyScalar(elevation)
+    const curve = new THREE.QuadraticBezierCurve3(p1, mid, p2)
+    return curve.getPoints(20)
+  }, [p1, p2])
+
+  useFrame(({ clock }) => {
+    if (!lineRef.current) return
+    const mat = lineRef.current.material as THREE.LineBasicMaterial
+    if (isCritical) {
+      const t = clock.elapsedTime
+      mat.opacity = 0.5 + Math.sin(t * 6) * 0.3
+    }
+  })
+
+  return (
+    <line ref={lineRef}>
+      <bufferGeometry>
+        <float32BufferAttribute
+          attach="attributes-position"
+          args={[new Float32Array(points.flatMap(p => [p.x, p.y, p.z])), 3]}
+          count={points.length}
+        />
+      </bufferGeometry>
+      <lineBasicMaterial
+        color={isCritical ? '#fbbf24' : '#4f46e5'}
+        transparent
+        opacity={isCritical ? 0.8 : 0.15}
+        depthWrite={false}
+      />
+    </line>
+  )
+}
+
+// --- Individual Sub-community Node with GraphSAGE influence glow ---
+function PropagationNode({ position, node, index }: any) {
+  const meshRef = useRef<THREE.Mesh>(null)
+  const [hovered, setHovered] = useState(false)
+
+  useFrame(({ clock }) => {
+    if (!meshRef.current) return
+    const t = clock.elapsedTime
+    const pulseSpeed = 1.5 + (node.influence || 0.5) * 2
+    const pulse = 1 + Math.sin(t * pulseSpeed + index) * 0.15
+    const target = hovered ? 1.8 : pulse
+    meshRef.current.scale.setScalar(
+      THREE.MathUtils.lerp(
+        meshRef.current.scale.x, target, 0.1
+      )
+    )
+  })
+
+  const baseSize = 0.008 + ((node.volume || 1) / 100) * 0.015
+  const color = PLATFORM_COLORS[node.platform] || PLATFORM_COLORS.default
+
+  return (
+    <mesh
+      ref={meshRef}
+      position={position}
+      onPointerOver={() => setHovered(true)}
+      onPointerOut={() => setHovered(false)}
+    >
+      <sphereGeometry args={[baseSize, 16, 16]} />
+      <meshStandardMaterial
+        color={color}
+        emissive={color}
+        emissiveIntensity={hovered ? 2.5 : 0.6 + (node.influence || 0.5) * 1.4}
+        transparent
+        opacity={0.9}
+      />
+      {hovered && (
+        <Html distanceFactor={8} center>
+          <div style={{
+            background: 'rgba(5,5,10,0.95)',
+            border: `1px solid ${color}`,
+            boxShadow: `0 0 10px ${color}40`,
+            borderRadius: 8,
+            padding: '8px 12px',
+            color: '#f8fafc',
+            fontSize: 11,
+            fontFamily: 'monospace',
+            whiteSpace: 'nowrap',
+            pointerEvents: 'none',
+            zIndex: 100,
+          }}>
+            <div style={{ fontWeight: 700, color: '#f8fafc', textTransform: 'uppercase' }}>
+              {node.id.replace('_', ' ')}
+            </div>
+            <div style={{ color: '#94a3b8', marginTop: 4 }}>
+              Platform: <span style={{ color: color }}>{node.platform}</span>
+            </div>
+            <div style={{ color: '#94a3b8' }}>
+              Volume: <span style={{ color: '#f8fafc' }}>{node.volume}</span>
+            </div>
+            <div style={{ color: '#f59e0b', fontWeight: 600 }}>
+              GNN Influence: {node.influence}
+            </div>
+          </div>
+        </Html>
+      )}
+    </mesh>
+  )
+}
+
+// --- Propagation Graph Component rendering GNN results ---
+function PropagationGraph() {
+  const trends = useTrendStore(s => s.trends)
+  const selectedTrendId = useTrendStore(s => s.selectedTrendId)
+  
+  const selectedTrend = useMemo(() => {
+    return trends.find(t => t.id === selectedTrendId)
+  }, [trends, selectedTrendId])
+
+  if (!selectedTrend || !selectedTrend.propagationData) return null
+
+  const { nodes, edges } = selectedTrend.propagationData
+  const nodePositions = new Map<string, THREE.Vector3>()
+
+  const nodesRender = nodes.map((node, i) => {
+    const platform = node.platform || 'default'
+    const baseCoords = PLATFORM_COORDS[platform] || PLATFORM_COORDS.default
+    const [latOffset, lonOffset] = getDeterministicOffset(node.id)
+    const lat = baseCoords[0] + latOffset
+    const lon = baseCoords[1] + lonOffset
+    const pos = latLonToVec3(lat, lon, 1.02)
+    nodePositions.set(node.id, pos)
+    
+    return (
+      <PropagationNode
+        key={node.id}
+        position={pos}
+        node={node}
+        index={i}
+      />
+    )
+  })
+
+  const edgesRender = edges.map((edge, i) => {
+    const p1 = nodePositions.get(edge.source)
+    const p2 = nodePositions.get(edge.target)
+    if (!p1 || !p2) return null
+    return (
+      <PropagationEdge
+        key={`${edge.source}-${edge.target}-${i}`}
+        p1={p1}
+        p2={p2}
+        isCritical={!!edge.is_critical}
+      />
+    )
+  })
+
+  return (
+    <>
+      {edgesRender}
+      {nodesRender}
+    </>
   )
 }
 
@@ -169,6 +366,10 @@ function TrendNode({ position, color, size, trend, index }: any) {
 // --- Trend Nodes ---
 function TrendNodes() {
   const trends = useTrendStore(s => s.trends)
+  const selectedTrendId = useTrendStore(s => s.selectedTrendId)
+
+  // Hide general trend nodes if a specific one is selected to focus on propagation paths
+  if (selectedTrendId) return null
 
   return (
     <>
@@ -329,6 +530,7 @@ export default function TrendGlobe({
           <GlobeMesh />
           <Atmosphere />
           <TrendNodes />
+          <PropagationGraph />
           <Particles />
         </Suspense>
 

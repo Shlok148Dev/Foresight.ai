@@ -12,6 +12,8 @@ export interface Trend {
   signal_count: number
   first_seen: string
   description?: string
+  propagationData?: { nodes: any[]; edges: any[] }
+  anomaliesData?: any[]
 }
 
 interface TrendStore {

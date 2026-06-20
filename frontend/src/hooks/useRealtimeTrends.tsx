@@ -37,16 +37,53 @@ export function useRealtimeTrends() {
           mainstream_eta: data.mainstream_eta,
         })
       } else if (type === 'anomaly_alert') {
+        if (!data) return
+        const atype = data.anomaly_type || data.anomaly?.anomaly_type || 'spike';
+        const topic = data.topic || 'Unknown Topic';
+        
+        let label = '⚡ SPIKE DETECTED';
+        let style = {
+          borderColor: 'rgba(239,68,68,0.4)',
+          boxShadow: '0 0 15px rgba(239,68,68,0.25)',
+          color: '#ef4444'
+        };
+        
+        if (atype === 'sudden_emergence') {
+          label = '🔮 SUDDEN EMERGENCE';
+          style = {
+            borderColor: 'rgba(139,92,246,0.4)',
+            boxShadow: '0 0 15px rgba(139,92,246,0.25)',
+            color: '#8b5cf6'
+          };
+        } else if (atype === 'plateau') {
+          label = '⏳ UNUSUAL PLATEAU';
+          style = {
+            borderColor: 'rgba(245,158,11,0.4)',
+            boxShadow: '0 0 15px rgba(245,158,11,0.25)',
+            color: '#f59e0b'
+          };
+        } else if (atype === 'decline') {
+          label = '📉 DECLINE PATTERN';
+          style = {
+            borderColor: 'rgba(148,163,184,0.4)',
+            boxShadow: '0 0 15px rgba(148,163,184,0.15)',
+            color: '#94a3b8'
+          };
+        }
+
         toast.custom((t) => (
-          <div className="bg-[var(--color-bg-overlay)] border border-[var(--color-signal-trending)] rounded-xl p-md text-sm text-[var(--color-text-primary)] shadow-[var(--shadow-glow-amber)] font-mono flex flex-col gap-1">
-            <span className="font-bold text-[var(--color-signal-trending)]">
-              ⚡ ANOMALY SURGE DETECTED
+          <div 
+            className="bg-[var(--color-bg-overlay)] border rounded-xl p-4 text-sm text-[var(--color-text-primary)] font-mono flex flex-col gap-1"
+            style={{ borderColor: style.borderColor, boxShadow: style.boxShadow }}
+          >
+            <span className="font-bold text-xs" style={{ color: style.color }}>
+              {label}
             </span>
-            <span>
-              Anomaly type: <strong className="text-[var(--color-text-primary)]">{data.anomaly?.anomaly_type}</strong>
+            <span className="font-semibold text-sm">
+              {topic}
             </span>
-            <span className="text-[var(--color-text-secondary)] text-xs">
-              Trend ID: {data.trend_id}
+            <span className="text-[var(--color-text-secondary)] text-[10px]">
+              Observed: {data.observed_value} | Baseline: {data.baseline_value}
             </span>
           </div>
         ), { duration: 5000 })

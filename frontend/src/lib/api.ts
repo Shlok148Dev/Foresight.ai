@@ -85,6 +85,10 @@ export const detectionsApi = {
   stagesSummary: () => api.get("/trends/stages/summary"),
 
   getForecast: (id: string) => api.get(`/trends/${id}/forecast`),
+  
+  getPropagation: (id: string) => api.get(`/trends/${id}/propagation`),
+  
+  getAnomalies: (id: string) => api.get(`/trends/${id}/anomalies`),
 };
 
 export const searchApi = {
