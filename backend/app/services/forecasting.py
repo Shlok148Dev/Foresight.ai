@@ -239,3 +239,127 @@ class ForecastingService:
 
 # Singleton instance
 forecasting_service = ForecastingService()
+
+
+def prepare_time_series(signals: List[Any]) -> pd.DataFrame:
+    """
+    Turns a list of signals into a regularly-spaced daily bucketed pandas DataFrame.
+    Fills in missing dates with 0 to satisfy models that assume stationarity/continuity.
+    """
+    if not signals:
+        return pd.DataFrame(columns=["ds", "y"])
+    
+    dates = [s.created_at.date() for s in signals if s.created_at]
+    if not dates:
+        return pd.DataFrame(columns=["ds", "y"])
+        
+    df_counts = pd.Series(dates).value_counts().sort_index().reset_index()
+    df_counts.columns = ["ds", "y"]
+    df_counts["ds"] = pd.to_datetime(df_counts["ds"])
+    
+    # Fill in date gaps to make it regularly spaced daily series
+    min_date = df_counts["ds"].min()
+    max_date = df_counts["ds"].max()
+    all_dates = pd.date_range(start=min_date, end=max_date, freq="D")
+    
+    df_regular = pd.DataFrame({"ds": all_dates})
+    df_regular = df_regular.merge(df_counts, on="ds", how="left").fillna(0)
+    df_regular["y"] = df_regular["y"].astype(int)
+    
+    # Ensure at least 2 rows
+    if len(df_regular) < 2:
+        first_date = df_regular["ds"].min()
+        pad_row = pd.DataFrame([{"ds": first_date - timedelta(days=1), "y": 0}])
+        df_regular = pd.concat([pad_row, df_regular]).reset_index(drop=True)
+        
+    return df_regular
+
+
+def fit_arima(df: pd.DataFrame) -> pd.DataFrame:
+    """Fits a Darts ARIMA model and predicts next 21 days."""
+    if len(df) < 30:
+        raise ValueError(f"ARIMA requires at least 30 data points (received {len(df)})")
+        
+    from darts import TimeSeries
+    from darts.models import ARIMA
+    
+    series = TimeSeries.from_dataframe(df, time_col="ds", value_cols="y", freq="D")
+    model = ARIMA(p=1, d=1, q=1)
+    model.fit(series)
+    pred = model.predict(n=21)
+    
+    pred_df = pd.DataFrame({
+        "ds": pred.time_index,
+        "yhat": pred.values().flatten()
+    })
+    
+    # Derive uncertainty bounds
+    yhat = pred_df["yhat"].values
+    yhat_lower = np.maximum(0.0, yhat * 0.8)
+    yhat_upper = yhat * 1.2 + 2.0
+    
+    pred_df["yhat_lower"] = yhat_lower
+    pred_df["yhat_upper"] = yhat_upper
+    
+    return pred_df
+
+
+def fit_exponential_smoothing(df: pd.DataFrame) -> pd.DataFrame:
+    """Fits a Darts ExponentialSmoothing model and predicts next 21 days."""
+    if len(df) < 14:
+        raise ValueError(f"ExponentialSmoothing requires at least 14 data points (received {len(df)})")
+        
+    from darts import TimeSeries
+    from darts.models import ExponentialSmoothing
+    
+    series = TimeSeries.from_dataframe(df, time_col="ds", value_cols="y", freq="D")
+    model = ExponentialSmoothing()
+    model.fit(series)
+    pred = model.predict(n=21)
+    
+    pred_df = pd.DataFrame({
+        "ds": pred.time_index,
+        "yhat": pred.values().flatten()
+    })
+    
+    yhat = pred_df["yhat"].values
+    yhat_lower = np.maximum(0.0, yhat * 0.8)
+    yhat_upper = yhat * 1.2 + 2.0
+    
+    pred_df["yhat_lower"] = yhat_lower
+    pred_df["yhat_upper"] = yhat_upper
+    
+    return pred_df
+
+
+
+def fit_statsforecast_theta(df: pd.DataFrame) -> pd.DataFrame:
+    """Fits a StatsForecast Theta model and predicts next 21 days."""
+    if len(df) < 10:
+        raise ValueError(f"StatsForecast Theta requires at least 10 data points (received {len(df)})")
+        
+    from statsforecast import StatsForecast
+    from statsforecast.models import Theta
+    
+    df_sf = df.copy()
+    df_sf["unique_id"] = "trend"
+    
+    sf = StatsForecast(models=[Theta(season_length=7)], freq="D")
+    sf.fit(df_sf)
+    pred = sf.predict(h=21).reset_index(drop=True)
+    
+    # StatsForecast outputs unique_id, ds, and a column named after the model ("Theta")
+    pred_df = pd.DataFrame({
+        "ds": pred["ds"],
+        "yhat": pred["Theta"]
+    })
+    
+    yhat = pred_df["yhat"].values
+    yhat_lower = np.maximum(0.0, yhat * 0.8)
+    yhat_upper = yhat * 1.2 + 2.0
+    
+    pred_df["yhat_lower"] = yhat_lower
+    pred_df["yhat_upper"] = yhat_upper
+    
+    return pred_df
+
