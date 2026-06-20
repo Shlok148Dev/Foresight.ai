@@ -326,10 +326,47 @@ async def get_trend_forecast(
     }
 
 
-@router.get("/{id}/propagation", status_code=status.HTTP_501_NOT_IMPLEMENTED)
+@router.get("/{id}/propagation")
 async def get_trend_propagation(
     id: str,
+    db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    """Get influence propagation graph structure (Stub - Phase 3)."""
-    return {"status": "not_implemented", "available_in": "phase-3"}
+    """Get influence propagation graph structure."""
+    from uuid import UUID
+    from app.models.database import Propagation
+    try:
+        uid = UUID(id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid trend ID format")
+
+    # Verify trend exists
+    trend_result = await db.execute(select(Trend).where(Trend.id == uid))
+    trend = trend_result.scalar_one_or_none()
+    if not trend:
+        raise HTTPException(status_code=404, detail="Trend not found")
+
+    result = await db.execute(
+        select(Propagation).where(Propagation.trend_id == uid)
+    )
+    prop = result.scalar_one_or_none()
+
+    if not prop:
+        return {
+            "status": "success",
+            "trend_id": id,
+            "nodes": [],
+            "edges": [],
+            "virality_coefficient": 0.0
+        }
+
+    return {
+        "status": "success",
+        "trend_id": id,
+        "nodes": prop.spread_path.get("nodes", []),
+        "edges": prop.spread_path.get("edges", []),
+        "virality_coefficient": prop.virality_coefficient,
+        "decay_probability": prop.decay_probability,
+        "mainstream_eta_hours": prop.mainstream_eta_hours
+    }
+
