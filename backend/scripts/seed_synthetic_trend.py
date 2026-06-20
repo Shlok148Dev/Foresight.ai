@@ -15,6 +15,7 @@ sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 if not os.environ.get("DATABASE_URL"):
     os.environ["DATABASE_URL"] = "sqlite+aiosqlite:///./test.db?timeout=30"
 
+from sqlalchemy import select
 from app.db.database import async_session_factory, Base, engine
 from app.models.database import Trend, Signal, PlatformType, Forecast, Propagation, Anomaly
 from app.services.detection import hdbscan_cluster
