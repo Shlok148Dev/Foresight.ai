@@ -38,7 +38,7 @@ async def seed_data():
     async with async_session_factory() as session:
         # 1. Clean old data to avoid cluttering test outputs
         print("Cleaning old data...")
-        await session.execute(Base.metadata.clear()) # Clears metadata cache if any
+        Base.metadata.clear()
         # Delete sequentially to satisfy foreign keys
         from sqlalchemy import delete
         await session.execute(delete(Anomaly))
