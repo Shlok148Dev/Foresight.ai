@@ -200,11 +200,13 @@ def hdbscan_cluster(
 ) -> list[int]:
     """
     HDBSCAN clustering on sparse TF-IDF vectors using scikit-learn.
+    Falls back to DBSCAN for small datasets or if HDBSCAN fails to find clusters.
     """
     if not vectors:
         return []
         
     import numpy as np
+    from sklearn.cluster import HDBSCAN, DBSCAN
     
     # Get all unique terms to define vocabulary
     vocabulary = sorted(list(set(term for v in vectors for term in v.keys())))
@@ -220,8 +222,19 @@ def hdbscan_cluster(
         for term, val in v.items():
             X[i, term_to_idx[term]] = val
             
-    from sklearn.cluster import HDBSCAN
-    
+    # For small datasets (less than 15 samples), HDBSCAN is extremely unstable.
+    # Fall back directly to DBSCAN to ensure stable clustering on small/mock data.
+    if len(vectors) < 15:
+        try:
+            dbscan = DBSCAN(eps=0.8, min_samples=min_cluster_size, metric="cosine")
+            return dbscan.fit_predict(X).tolist()
+        except Exception:
+            try:
+                dbscan = DBSCAN(eps=0.8, min_samples=min_cluster_size, metric="euclidean")
+                return dbscan.fit_predict(X).tolist()
+            except Exception:
+                return [-1] * len(vectors)
+
     effective_min_cluster_size = max(2, min(min_cluster_size, len(vectors)))
     min_samples_val = 1 if len(vectors) < 10 else None
     
@@ -243,8 +256,21 @@ def hdbscan_cluster(
             )
             labels = clusterer.fit_predict(X).tolist()
         except Exception as ee:
-            logger.error(f"HDBSCAN completely failed: {ee}. Falling back to default DBSCAN dummy label.")
-            labels = [-1] * len(vectors)
+            logger.error(f"HDBSCAN completely failed: {ee}. Falling back to DBSCAN.")
+            try:
+                dbscan = DBSCAN(eps=0.8, min_samples=min_cluster_size, metric="cosine")
+                labels = dbscan.fit_predict(X).tolist()
+            except Exception:
+                labels = [-1] * len(vectors)
+                
+    # If HDBSCAN classified everything as noise (-1) but we have enough vectors,
+    # run DBSCAN as a final safety fallback to avoid losing potential clusters.
+    if len(labels) > 0 and all(l == -1 for l in labels):
+        try:
+            dbscan = DBSCAN(eps=0.8, min_samples=min_cluster_size, metric="cosine")
+            labels = dbscan.fit_predict(X).tolist()
+        except Exception:
+            pass
             
     return labels
 
