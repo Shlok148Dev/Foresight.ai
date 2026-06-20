@@ -141,7 +141,7 @@ function getDeterministicOffset(id: string): [number, number] {
 
 // --- Animated/Pulsing Critical Path Edge or standard edge ---
 function PropagationEdge({ p1, p2, isCritical }: { p1: THREE.Vector3; p2: THREE.Vector3; isCritical: boolean }) {
-  const lineRef = useRef<THREE.Line>(null)
+  const lineRef = useRef<any>(null)
   
   const points = useMemo(() => {
     const mid = p1.clone().add(p2).normalize()
@@ -162,7 +162,7 @@ function PropagationEdge({ p1, p2, isCritical }: { p1: THREE.Vector3; p2: THREE.
   })
 
   return (
-    <line ref={lineRef}>
+    <line ref={lineRef as any}>
       <bufferGeometry>
         <float32BufferAttribute
           attach="attributes-position"
