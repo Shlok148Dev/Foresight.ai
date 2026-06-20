@@ -370,3 +370,50 @@ async def get_trend_propagation(
         "mainstream_eta_hours": prop.mainstream_eta_hours
     }
 
+
+@router.get("/{id}/anomalies")
+async def get_trend_anomalies(
+    id: str,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Get detected anomalies for a trend."""
+    from uuid import UUID
+    from app.models.database import Anomaly
+    try:
+        uid = UUID(id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid trend ID format")
+
+    # Verify trend exists
+    trend_result = await db.execute(select(Trend).where(Trend.id == uid))
+    trend = trend_result.scalar_one_or_none()
+    if not trend:
+        raise HTTPException(status_code=404, detail="Trend not found")
+
+    result = await db.execute(
+        select(Anomaly)
+        .where(Anomaly.trend_id == uid)
+        .order_by(Anomaly.created_at.desc())
+    )
+    anomalies = result.scalars().all()
+
+    return {
+        "status": "success",
+        "trend_id": id,
+        "anomalies": [
+            {
+                "id": str(an.id),
+                "anomaly_type": an.anomaly_type,
+                "detected_at": an.detected_at.isoformat() if an.detected_at else None,
+                "magnitude": an.magnitude,
+                "confidence": an.confidence,
+                "baseline_value": an.baseline_value,
+                "observed_value": an.observed_value,
+                "metadata": an.metadata_
+            }
+            for an in anomalies
+        ]
+    }
+
+

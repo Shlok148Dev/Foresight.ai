@@ -194,6 +194,59 @@ def _region_query(vectors: list[dict], point_idx: int, eps: float) -> list[int]:
     return neighbors
 
 
+def hdbscan_cluster(
+    vectors: list[dict[str, float]],
+    min_cluster_size: int = 3,
+) -> list[int]:
+    """
+    HDBSCAN clustering on sparse TF-IDF vectors using scikit-learn.
+    """
+    if not vectors:
+        return []
+        
+    import numpy as np
+    
+    # Get all unique terms to define vocabulary
+    vocabulary = sorted(list(set(term for v in vectors for term in v.keys())))
+    if not vocabulary:
+        return [-1] * len(vectors)
+        
+    term_to_idx = {term: idx for idx, term in enumerate(vocabulary)}
+    
+    n_samples = len(vectors)
+    n_features = len(vocabulary)
+    X = np.zeros((n_samples, n_features))
+    for i, v in enumerate(vectors):
+        for term, val in v.items():
+            X[i, term_to_idx[term]] = val
+            
+    from sklearn.cluster import HDBSCAN
+    
+    effective_min_cluster_size = max(2, min(min_cluster_size, len(vectors)))
+    
+    try:
+        clusterer = HDBSCAN(
+            min_cluster_size=effective_min_cluster_size,
+            metric="cosine",
+            cluster_selection_epsilon=0.1
+        )
+        labels = clusterer.fit_predict(X).tolist()
+    except Exception as e:
+        logger.warning(f"HDBSCAN with cosine metric failed: {e}. Falling back to euclidean metric.")
+        try:
+            clusterer = HDBSCAN(
+                min_cluster_size=effective_min_cluster_size,
+                metric="euclidean"
+            )
+            labels = clusterer.fit_predict(X).tolist()
+        except Exception as ee:
+            logger.error(f"HDBSCAN completely failed: {ee}. Falling back to default DBSCAN dummy label.")
+            labels = [-1] * len(vectors)
+            
+    return labels
+
+
+
 # ── Keyword Extraction ───────────────────────────────────────────
 
 def extract_keywords(
@@ -318,7 +371,7 @@ async def run_detection_pipeline(
     tfidf_vectors, idf = compute_tfidf(tokenized)
 
     # 4. Cluster
-    labels = dbscan_cluster(tfidf_vectors, eps=eps, min_samples=min_samples)
+    labels = hdbscan_cluster(tfidf_vectors, min_cluster_size=min_samples)
 
     # 5. Create detections from clusters
     unique_labels = set(l for l in labels if l >= 0)
@@ -435,12 +488,17 @@ async def run_detection_pipeline(
         # Commit changes so that the background forecasting service can read the linked signals
         await db.commit()
 
-        # Trigger Prophet forecasting asynchronously in the background
+        # Trigger forecasting, propagation, and anomaly detection asynchronously in the background
         try:
             from app.services.forecasting import forecasting_service
+            from app.services.propagation import run_propagation_pipeline
+            from app.services.anomaly_detection import detect_anomalies_for_trend
+            
             asyncio.create_task(forecasting_service.generate_trend_forecast(str(detection.id)))
+            asyncio.create_task(run_propagation_pipeline(str(detection.id)))
+            asyncio.create_task(detect_anomalies_for_trend(str(detection.id)))
         except Exception as fe:
-            logger.warning(f"Failed to trigger background forecasting for trend {detection.id}: {fe}")
+            logger.warning(f"Failed to trigger background analysis tasks for trend {detection.id}: {fe}")
 
         new_detections.append(detection)
         logger.info(
