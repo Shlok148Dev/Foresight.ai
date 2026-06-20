@@ -163,7 +163,8 @@ async def seed_data():
         test_vectors = seed_vectors + noise_vecs
         labels = hdbscan_cluster(test_vectors, min_cluster_size=2)
         print(f"HDBSCAN clustering output labels for {len(test_vectors)} vectors (min_cluster_size=2):")
-        print(f"Labels: {labels.tolist()}")
+        labels_list = labels.tolist() if hasattr(labels, "tolist") else list(labels)
+        print(f"Labels: {labels_list}")
         print(f"Successfully identified {len(set(labels)) - (1 if -1 in labels else 0)} clusters. (Label -1 = noise outlier)")
         print("\n")
 
