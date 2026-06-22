@@ -1,14 +1,14 @@
-import pytest
-import os
-import ray
-import pandas as pd
-from unittest.mock import AsyncMock, patch, MagicMock
-from uuid import uuid4
 from datetime import datetime, timedelta, timezone
+from unittest.mock import AsyncMock, MagicMock, patch
+from uuid import uuid4
 
-from app.models.database import Signal, Trend, PlatformType
+import pytest
+import ray
+
+from app.models.database import PlatformType, Signal, Trend
 from app.services.forecasting import forecasting_service
 from app.services.ray_config import init_ray, shutdown_ray
+
 
 @pytest.fixture(scope="module", autouse=True)
 def setup_ray_cluster():
@@ -17,10 +17,12 @@ def setup_ray_cluster():
     yield
     shutdown_ray()
 
+
 @pytest.mark.asyncio
 async def test_ray_initialization():
     """Test that Ray initializes successfully and returns status."""
     assert ray.is_initialized()
+
 
 @pytest.mark.asyncio
 async def test_ray_forecasting_pipeline(db_session):
@@ -31,7 +33,7 @@ async def test_ray_forecasting_pipeline(db_session):
         topic="Ray Distributed Forecasting Test",
         stage="emerging",
         confidence=0.7,
-        metadata_={}
+        metadata_={},
     )
     db_session.add(trend)
     await db_session.commit()
@@ -48,7 +50,7 @@ async def test_ray_forecasting_pipeline(db_session):
                     text="Foresight distributed scaling test with Ray",
                     platform=PlatformType.REDDIT,
                     created_at=base_time + timedelta(days=day),
-                    trend_id=trend_id
+                    trend_id=trend_id,
                 )
             )
     db_session.add_all(signals)
@@ -65,11 +67,14 @@ async def test_ray_forecasting_pipeline(db_session):
         assert "virality_score" in res
         assert len(res["predictions"]) == 21
 
+
 @ray.remote
 def slow_mock_task():
     import time
+
     time.sleep(5)
     return "slow_result"
+
 
 @pytest.mark.asyncio
 async def test_ray_timeout_handling():
@@ -79,16 +84,13 @@ async def test_ray_timeout_handling():
     assert len(ready) == 0
     assert len(remaining) == 1
 
+
 @pytest.mark.asyncio
 async def test_ray_disabled_fallback(db_session):
     """Test that if Ray is disabled, the forecasting falls back to in-process execution."""
     trend_id = uuid4()
     trend = Trend(
-        id=trend_id,
-        topic="Ray Fallback Test",
-        stage="emerging",
-        confidence=0.7,
-        metadata_={}
+        id=trend_id, topic="Ray Fallback Test", stage="emerging", confidence=0.7, metadata_={}
     )
     db_session.add(trend)
     await db_session.commit()
@@ -103,7 +105,7 @@ async def test_ray_disabled_fallback(db_session):
                 text="Foresight fallback test",
                 platform=PlatformType.REDDIT,
                 created_at=base_time + timedelta(days=day),
-                trend_id=trend_id
+                trend_id=trend_id,
             )
         )
     db_session.add_all(signals)
@@ -114,8 +116,10 @@ async def test_ray_disabled_fallback(db_session):
     mock_factory.return_value.__aexit__ = AsyncMock(return_value=None)
 
     # Force ray_initialized check to return False (simulating Ray unavailable)
-    with patch("app.services.forecasting.init_ray", return_value=False):
-        with patch("app.services.forecasting.async_session_factory", mock_factory):
-            res = await forecasting_service.generate_trend_forecast(str(trend_id))
-            assert res["status"] == "success"
-            assert len(res["predictions"]) == 21
+    with (
+        patch("app.services.forecasting.init_ray", return_value=False),
+        patch("app.services.forecasting.async_session_factory", mock_factory),
+    ):
+        res = await forecasting_service.generate_trend_forecast(str(trend_id))
+        assert res["status"] == "success"
+        assert len(res["predictions"]) == 21

@@ -5,22 +5,21 @@ Tests for the core NLP pipeline: text cleaning, TF-IDF, clustering,
 keyword extraction, and stage classification.
 """
 
-import pytest
+from app.models.database import SpreadStage
 from app.services.detection import (
+    _generate_action_prompt,
+    classify_stage,
     clean_text,
-    tokenize,
+    compute_confidence,
     compute_tfidf,
     cosine_similarity,
     dbscan_cluster,
     extract_keywords,
-    classify_stage,
-    compute_confidence,
-    _generate_action_prompt,
+    tokenize,
 )
-from app.models.database import SpreadStage
-
 
 # ── Text Preprocessing ───────────────────────────────────────────
+
 
 class TestCleanText:
     def test_removes_urls(self):
@@ -69,6 +68,7 @@ class TestTokenize:
 
 # ── TF-IDF ───────────────────────────────────────────────────────
 
+
 class TestTFIDF:
     def test_empty_documents(self):
         vectors, idf = compute_tfidf([])
@@ -106,6 +106,7 @@ class TestTFIDF:
 
 # ── DBSCAN Clustering ───────────────────────────────────────────
 
+
 class TestDBSCAN:
     def test_no_clusters_with_diverse_signals(self):
         # Very different vectors should not cluster
@@ -115,7 +116,7 @@ class TestDBSCAN:
             {"cooking": 1.0},
         ]
         labels = dbscan_cluster(vectors, eps=0.3, min_samples=2)
-        assert all(l == -1 for l in labels)  # All noise
+        assert all(lbl == -1 for lbl in labels)  # All noise
 
     def test_clusters_similar_signals(self):
         # Similar vectors should cluster together
@@ -138,6 +139,7 @@ class TestDBSCAN:
 
 # ── Keyword Extraction ───────────────────────────────────────────
 
+
 class TestKeywordExtraction:
     def test_extracts_top_keywords(self):
         docs = [
@@ -156,6 +158,7 @@ class TestKeywordExtraction:
 
 
 # ── Stage Classification ─────────────────────────────────────────
+
 
 class TestClassifyStage:
     def test_embryonic(self):

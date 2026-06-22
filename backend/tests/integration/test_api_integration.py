@@ -7,12 +7,12 @@ Uses an in-process SQLite database — no external services required.
 
 import pytest
 import pytest_asyncio
-from httpx import AsyncClient, ASGITransport
-from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
 
-from app.main import app
 from app.db.database import Base, get_db
+from app.main import app
 
 
 @pytest.fixture(scope="function")
@@ -23,11 +23,12 @@ def anyio_backend():
 @pytest_asyncio.fixture
 async def test_user_credentials():
     import time
+
     unique = int(time.time() * 1000)
     return {
         "email": f"integration_{unique}@foresight.ai",
         "password": "SecurePassword123!",
-        "username": f"integration_user_{unique}"
+        "username": f"integration_user_{unique}",
     }
 
 
@@ -40,13 +41,13 @@ async def client():
         connect_args={"check_same_thread": False},
         poolclass=StaticPool,
     )
-    TestSession = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+    test_session_factory = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
 
     async def override_get_db():
-        async with TestSession() as session:
+        async with test_session_factory() as session:
             try:
                 yield session
                 await session.commit()
@@ -55,9 +56,7 @@ async def client():
                 raise
 
     app.dependency_overrides[get_db] = override_get_db
-    async with AsyncClient(
-        transport=ASGITransport(app=app), base_url="http://test"
-    ) as ac:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
         yield ac
 
     app.dependency_overrides.clear()
@@ -69,6 +68,7 @@ async def client():
 
 async def _register_and_login(client: AsyncClient, suffix: str = "int") -> str:
     import time
+
     unique_suffix = f"{suffix}_{int(time.time() * 1000)}"
     email = f"inttest_{unique_suffix}@foresight.ai"
     await client.post(

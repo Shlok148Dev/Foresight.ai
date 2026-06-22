@@ -1,13 +1,11 @@
-import pytest
 import uuid
-from datetime import datetime
-from app.models.database import Trend, Anomaly, SpreadStage
-from app.schemas.anomaly import AnomalyCreate
-from app.crud.anomaly import create_anomaly, get_anomalies_for_trend
 
-@pytest.mark.asyncio
-async def db_session():
-    pass # placeholder for fixture discovery references if any, but pytest uses fixtures from conftest
+import pytest
+
+from app.crud.anomaly import create_anomaly, get_anomalies_for_trend
+from app.models.database import SpreadStage, Trend
+from app.schemas.anomaly import AnomalyCreate
+
 
 @pytest.mark.asyncio
 async def test_create_and_get_anomaly_crud(db_session):
@@ -32,9 +30,9 @@ async def test_create_and_get_anomaly_crud(db_session):
         confidence=0.92,
         baseline_value=1.0,
         observed_value=5.5,
-        metadata={"trigger": "viral_tweet"}
+        metadata={"trigger": "viral_tweet"},
     )
-    
+
     anomaly = await create_anomaly(db_session, anomaly_data)
     assert anomaly.id is not None
     assert anomaly.trend_id == detection.id
@@ -51,12 +49,15 @@ async def test_create_and_get_anomaly_crud(db_session):
 @pytest.mark.asyncio
 async def test_get_anomalies_api(client, db_session):
     # 1. Register and login to get auth token
-    register_resp = await client.post("/api/auth/register", json={
-        "email": "anomaly_test@foresight.ai",
-        "username": "anomaly_user",
-        "password": "SecurePassword123!",
-        "full_name": "Anomaly Tester"
-    })
+    register_resp = await client.post(
+        "/api/auth/register",
+        json={
+            "email": "anomaly_test@foresight.ai",
+            "username": "anomaly_user",
+            "password": "SecurePassword123!",
+            "full_name": "Anomaly Tester",
+        },
+    )
     assert register_resp.status_code == 201
     token = register_resp.json()["access_token"]
     headers = {"Authorization": f"Bearer {token}"}
@@ -94,7 +95,7 @@ async def test_get_anomalies_api(client, db_session):
     assert resp.status_code == 200
     data = resp.json()
     assert len(data) == 2
-    
+
     # Assert type checks/filtering
     types = [item["anomaly_type"] for item in data]
     assert "spike" in types

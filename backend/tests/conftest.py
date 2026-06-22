@@ -11,9 +11,11 @@ Architecture:
 """
 
 import os
+
 os.environ["KMP_DUPLICATE_LIB_OK"] = "TRUE"
 try:
     import torch
+    _unused_torch = torch.__version__
 except ImportError:
     pass
 
@@ -23,9 +25,10 @@ os.environ.setdefault("TESTING", "true")
 
 import pytest
 import pytest_asyncio
-from httpx import AsyncClient, ASGITransport
-from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
+
 from app.db.database import Base, get_db
 from app.main import app
 
@@ -42,13 +45,13 @@ async def db_session():
         connect_args={"check_same_thread": False},
         poolclass=StaticPool,
     )
-    TestSession = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+    test_session_factory = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 
     # Create schema
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
 
-    async with TestSession() as session:
+    async with test_session_factory() as session:
         yield session
 
     # Teardown
@@ -58,6 +61,7 @@ async def db_session():
 @pytest_asyncio.fixture
 async def client(db_session):
     """HTTP test client with database session override."""
+
     async def override_get_db():
         yield db_session
 
@@ -71,12 +75,15 @@ async def client(db_session):
 @pytest_asyncio.fixture
 async def auth_headers(client):
     """Register a test user and return auth headers."""
-    resp = await client.post("/api/auth/register", json={
-        "email": "test@foresight.ai",
-        "username": "testuser",
-        "password": "TestPass123!",
-        "full_name": "Test User",
-    })
+    resp = await client.post(
+        "/api/auth/register",
+        json={
+            "email": "test@foresight.ai",
+            "username": "testuser",
+            "password": "TestPass123!",
+            "full_name": "Test User",
+        },
+    )
     token = resp.json()["access_token"]
     return {"Authorization": f"Bearer {token}"}
 
@@ -93,5 +100,6 @@ async def supabase_client():
         pytest.skip("Supabase credentials not configured — skipping integration test")
 
     from supabase import create_client
+
     client = create_client(url, key)
     yield client

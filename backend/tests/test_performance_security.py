@@ -4,16 +4,17 @@ Foresight — Performance & Security Tests
 Phase 1C/D: API response time, concurrent load, and security header checks.
 """
 
-import time
 import asyncio
+import time
+
 import pytest
 import pytest_asyncio
-from httpx import AsyncClient, ASGITransport
-from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
 
-from app.main import app
 from app.db.database import Base, get_db
+from app.main import app
 
 
 @pytest.fixture(scope="function")
@@ -30,13 +31,13 @@ async def client():
         connect_args={"check_same_thread": False},
         poolclass=StaticPool,
     )
-    TestSession = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+    test_session_factory = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
 
     async def override_get_db():
-        async with TestSession() as session:
+        async with test_session_factory() as session:
             try:
                 yield session
                 await session.commit()
@@ -45,9 +46,7 @@ async def client():
                 raise
 
     app.dependency_overrides[get_db] = override_get_db
-    async with AsyncClient(
-        transport=ASGITransport(app=app), base_url="http://test"
-    ) as ac:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
         yield ac
 
     app.dependency_overrides.clear()
@@ -56,6 +55,7 @@ async def client():
 
 async def _get_token(client: AsyncClient, tag: str) -> str:
     import uuid
+
     unique_tag = f"{tag}_{uuid.uuid4().hex[:8]}"
     email = f"perf_{unique_tag}@foresight.ai"
     await client.post(
@@ -76,6 +76,7 @@ async def _get_token(client: AsyncClient, tag: str) -> str:
 async def test_health_response_time(client):
     """Health endpoint must respond in < 1000ms (lenient in CI)."""
     import os
+
     is_ci = os.getenv("CI") == "true"
     limit = 3000 if is_ci else 1000
     start = time.perf_counter()
@@ -90,6 +91,7 @@ async def test_health_response_time(client):
 async def test_login_response_time(client):
     """Login endpoint must respond in < 8000ms (lenient in CI)."""
     import os
+
     is_ci = os.getenv("CI") == "true"
     limit = 15000 if is_ci else 8000
     email = "perf_login@foresight.ai"
@@ -112,6 +114,7 @@ async def test_login_response_time(client):
 async def test_signals_list_response_time(client):
     """Signals list must respond in < 5000ms (lenient in CI)."""
     import os
+
     is_ci = os.getenv("CI") == "true"
     limit = 10000 if is_ci else 5000
     token = await _get_token(client, "list_time")
@@ -134,7 +137,10 @@ async def test_concurrent_requests(client):
     async def ingest(i: int):
         return await client.post(
             "/api/signals/ingest",
-            json={"text": f"Concurrent test signal #{i} — AI trend growing.", "platform": "twitter"},
+            json={
+                "text": f"Concurrent test signal #{i} — AI trend growing.",
+                "platform": "twitter",
+            },
             headers=headers,
         )
 
@@ -168,9 +174,7 @@ async def test_no_server_banner(client):
     """Server header should not expose version info."""
     resp = await client.get("/health")
     server = resp.headers.get("server", "")
-    assert "uvicorn" not in server.lower() or server == "", (
-        f"Server banner exposes info: {server}"
-    )
+    assert "uvicorn" not in server.lower() or server == "", f"Server banner exposes info: {server}"
 
 
 @pytest.mark.asyncio

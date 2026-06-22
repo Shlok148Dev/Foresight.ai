@@ -5,7 +5,6 @@ Tests for trend CRUD endpoints.
 """
 
 import pytest
-import pytest_asyncio
 
 
 @pytest.mark.asyncio
@@ -70,10 +69,11 @@ async def test_run_trend_pipeline_empty(client, auth_headers):
 
 @pytest.mark.asyncio
 async def test_trend_stubs_501(client, auth_headers):
-    """Route stubs return 404 for implemented forecasting, propagation, and anomalies endpoints on non-existent trends."""
+    """Route stubs return 404 for implemented forecasting,
+    propagation, and anomalies endpoints on non-existent trends.
+    """
     for path in ["forecast", "propagation", "anomalies"]:
         resp = await client.get(
-            f"/api/trends/00000000-0000-0000-0000-000000000000/{path}",
-            headers=auth_headers
+            f"/api/trends/00000000-0000-0000-0000-000000000000/{path}", headers=auth_headers
         )
         assert resp.status_code == 404
