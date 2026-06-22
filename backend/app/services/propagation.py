@@ -12,8 +12,11 @@ from torch_geometric.nn import SAGEConv
 
 from app.db.database import async_session_factory
 from app.models.database import Propagation, Signal
+from app.services.ray_config import init_ray
+import ray
 
 logger = logging.getLogger("foresight.propagation")
+
 
 
 def get_community_id(sig: Any) -> tuple[str, str]:
@@ -205,13 +208,29 @@ def analyze_influence_and_critical_path(graph_data: dict[str, Any]) -> dict[str,
         # Critical path source: earliest node (first in list)
         origin = nodes[0]["id"]
 
-        # Critical path target: highest volume node (excluding origin if origin has max volume)
-        max_vol_node = max(nodes, key=lambda n: n["volume"])["id"]
-        if origin == max_vol_node:
-            # Fallback to the latest chronological node
-            dest_node = nodes[-1]["id"]
+        # Critical path target: highest volume node.
+        # Tie-break rule: if multiple nodes have the highest volume, pick the one with the highest GraphSAGE influence.
+        # If the origin is the highest volume node, target the node with the highest influence excluding the origin.
+        max_volume = max(n["volume"] for n in nodes)
+        tied_nodes = [n for n in nodes if n["volume"] == max_volume]
+
+        if len(tied_nodes) > 1:
+            # Sort tied nodes by influence descending
+            tied_nodes_sorted = sorted(tied_nodes, key=lambda n: n["influence"], reverse=True)
+            candidates = [n for n in tied_nodes_sorted if n["id"] != origin]
+            dest_node = candidates[0]["id"] if candidates else tied_nodes_sorted[0]["id"]
         else:
-            dest_node = max_vol_node
+            max_vol_node = tied_nodes[0]["id"]
+            if origin == max_vol_node:
+                # Origin is the single highest volume node; select highest influence node excluding origin
+                candidates = [
+                    n
+                    for n in sorted(nodes, key=lambda n: n["influence"], reverse=True)
+                    if n["id"] != origin
+                ]
+                dest_node = candidates[0]["id"] if candidates else origin
+            else:
+                dest_node = max_vol_node
 
         try:
             if origin != dest_node and nx.has_path(G, origin, dest_node):
@@ -281,9 +300,36 @@ async def run_propagation_pipeline(trend_id: str) -> dict[str, Any]:
 
         # 1. Construction
         graph_data = build_propagation_graph(signals)
+        
         # 2. GraphSAGE + Dijkstra
-        graph_data = analyze_influence_and_critical_path(graph_data)
+        ray_initialized = init_ray()
+        if ray_initialized:
+            logger.info(f"Propagation: Running GraphSAGE influence analysis on Ray cluster for trend {trend_id}")
+            try:
+                ref = ray_analyze_influence_and_critical_path.remote(graph_data)
+                ready_refs, remaining_refs = ray.wait([ref], timeout=15.0)
+                if ready_refs:
+                    graph_data = ray.get(ref)
+                else:
+                    logger.warning("Propagation: GraphSAGE task timed out on Ray. Falling back to in-process execution.")
+                    graph_data = analyze_influence_and_critical_path(graph_data)
+            except Exception as e:
+                logger.warning(f"Propagation: GraphSAGE on Ray failed: {e}. Falling back to in-process execution.")
+                graph_data = analyze_influence_and_critical_path(graph_data)
+        else:
+            logger.info(f"Propagation: Ray not available. Running GraphSAGE in-process for trend {trend_id}")
+            graph_data = analyze_influence_and_critical_path(graph_data)
+
         # 3. Save
         await save_propagation_graph(trend_id, graph_data, session)
 
         return graph_data
+
+
+# ── Ray Remote Task Definitions ───────────────────────────────────
+
+@ray.remote
+def ray_analyze_influence_and_critical_path(graph_data: dict[str, Any]) -> dict[str, Any]:
+    """Ray remote task to execute GraphSAGE and Dijkstra path analysis."""
+    return analyze_influence_and_critical_path(graph_data)
+

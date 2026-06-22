@@ -11,9 +11,16 @@ Architecture:
 """
 
 import os
+os.environ["KMP_DUPLICATE_LIB_OK"] = "TRUE"
+try:
+    import torch
+except ImportError:
+    pass
+
 if not os.environ.get("DATABASE_URL"):
     os.environ["DATABASE_URL"] = "sqlite+aiosqlite:///./test.db?timeout=30"
 os.environ.setdefault("TESTING", "true")
+
 import pytest
 import pytest_asyncio
 from httpx import AsyncClient, ASGITransport

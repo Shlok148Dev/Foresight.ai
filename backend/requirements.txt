@@ -36,6 +36,8 @@ aiohttp==3.10.0
 celery==5.4.0
 apscheduler==3.10.4
 aiokafka==0.10.0
+ray==2.35.0
+
 
 # --- NLP & Text Processing ---
 spacy==3.7.0

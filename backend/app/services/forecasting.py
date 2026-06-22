@@ -1,5 +1,7 @@
 import asyncio
 import logging
+import os
+import pickle
 from datetime import datetime, timedelta, timezone
 from typing import Any
 from uuid import UUID
@@ -11,8 +13,10 @@ from sqlalchemy.future import select
 from app.db.database import async_session_factory
 from app.models.database import Forecast, Signal, SpreadStage, Trend
 from app.services.kafka_producer import kafka_producer
+from app.services.ray_config import init_ray
 
 logger = logging.getLogger("foresight.forecasting")
+
 
 
 class ForecastingService:
@@ -57,71 +61,149 @@ class ForecastingService:
             df_counts = prepare_time_series(signals)
             n_points = len(df_counts)
 
-            # 3. Fit models in parallel using thread pool
+            # 3. Fit models in parallel
             active_models = {}
+            ray_initialized = init_ray()
 
-            # --- Model 1: Prophet (Always runs) ---
-            try:
-                active_models["prophet"] = await asyncio.to_thread(self._fit_and_predict, df_counts)
-            except Exception as e:
-                logger.warning(
-                    f"Forecasting: Prophet failed for trend {trend_id}: {e}. Falling back to linear projection."
+            if ray_initialized:
+                logger.info(f"Forecasting: Running ensemble models in parallel on Ray cluster for trend {trend_id}")
+                
+                # Check for global checkpoint data
+                checkpoint_data = None
+                checkpoint_path = os.path.join(
+                    os.path.dirname(__file__), "../models/neuralforecast_checkpoint.pkl"
                 )
-                active_models["prophet-fallback-linear"] = self._linear_fallback_predict(df_counts)
+                if os.path.exists(checkpoint_path):
+                    try:
+                        with open(checkpoint_path, "rb") as f:
+                            checkpoint_data = f.read()
+                    except Exception as e:
+                        logger.warning(f"Forecasting: Failed to read neural checkpoint file: {e}")
 
-            # --- Model 2: StatsForecast Theta (min 10 points) ---
-            if n_points >= 10:
-                try:
-                    active_models["theta"] = await asyncio.to_thread(
-                        fit_statsforecast_theta, df_counts
-                    )
-                except Exception as e:
-                    logger.warning(f"Forecasting: Theta failed for trend {trend_id}: {e}")
+                # Submit to Ray object store
+                checkpoint_ref = ray.put(checkpoint_data) if checkpoint_data is not None else None
+
+                # Submit Ray tasks
+                tasks = {}
+                
+                # Prophet
+                tasks[ray_fit_prophet.remote(df_counts)] = "prophet"
+                
+                # Theta
+                if n_points >= 10:
+                    tasks[ray_fit_statsforecast_theta.remote(df_counts)] = "theta"
+                else:
+                    logger.info(f"Forecasting: Theta declined for trend {trend_id} (points={n_points} < 10)")
+                
+                # Exponential Smoothing
+                if n_points >= 14:
+                    tasks[ray_fit_exponential_smoothing.remote(df_counts)] = "exponential-smoothing"
+                else:
+                    logger.info(f"Forecasting: ExponentialSmoothing declined for trend {trend_id} (points={n_points} < 14)")
+                
+                # LSTM and TFT
+                if n_points >= 14:
+                    tasks[ray_fit_lstm_and_transformer.remote(df_counts, checkpoint_ref)] = "neural-models"
+                else:
+                    logger.info(f"Forecasting: Neural models declined for trend {trend_id} (points={n_points} < 14)")
+                
+                # ARIMA
+                if n_points >= 30:
+                    tasks[ray_fit_arima.remote(df_counts)] = "arima"
+                else:
+                    logger.info(f"Forecasting: ARIMA declined for trend {trend_id} (points={n_points} < 30)")
+
+                # Wait with timeout
+                object_refs = list(tasks.keys())
+                timeout_sec = 15.0
+                ready_refs, remaining_refs = ray.wait(object_refs, num_returns=len(object_refs), timeout=timeout_sec)
+                
+                # Retrieve results
+                for ref in ready_refs:
+                    model_name = tasks[ref]
+                    try:
+                        res = ray.get(ref)
+                        if model_name == "neural-models":
+                            active_models["lstm"] = res[0]
+                            active_models["transformer"] = res[1]
+                        else:
+                            active_models[model_name] = res
+                    except Exception as e:
+                        logger.warning(f"Forecasting: Model {model_name} failed on Ray: {e}")
+                        if model_name == "prophet":
+                            active_models["prophet-fallback-linear"] = self._linear_fallback_predict(df_counts)
+
+                # Handle timeout remaining tasks
+                for ref in remaining_refs:
+                    model_name = tasks[ref]
+                    logger.warning(f"Forecasting: Model {model_name} timed out on Ray after {timeout_sec}s")
+                    if model_name == "prophet":
+                        active_models["prophet-fallback-linear"] = self._linear_fallback_predict(df_counts)
+            
             else:
-                logger.info(
-                    f"Forecasting: Theta declined for trend {trend_id} (points={n_points} < 10)"
-                )
-
-            # --- Model 3: Exponential Smoothing (min 14 points) ---
-            if n_points >= 14:
+                logger.info(f"Forecasting: Ray not available. Running ensemble in-process for trend {trend_id}")
+                # --- Model 1: Prophet (Always runs) ---
                 try:
-                    active_models["exponential-smoothing"] = await asyncio.to_thread(
-                        fit_exponential_smoothing, df_counts
-                    )
+                    active_models["prophet"] = await asyncio.to_thread(self._fit_and_predict, df_counts)
                 except Exception as e:
                     logger.warning(
-                        f"Forecasting: ExponentialSmoothing failed for trend {trend_id}: {e}"
+                        f"Forecasting: Prophet failed for trend {trend_id}: {e}. Falling back to linear projection."
                     )
-            else:
-                logger.info(
-                    f"Forecasting: ExponentialSmoothing declined for trend {trend_id} (points={n_points} < 14)"
-                )
+                    active_models["prophet-fallback-linear"] = self._linear_fallback_predict(df_counts)
 
-            # --- Model 4 & 5: LSTM and TFT/Transformer (min 14 points) ---
-            if n_points >= 14:
-                try:
-                    lstm_df, tft_df = await asyncio.to_thread(fit_lstm_and_transformer, df_counts)
-                    active_models["lstm"] = lstm_df
-                    active_models["transformer"] = tft_df
-                except Exception as e:
-                    logger.warning(
-                        f"Forecasting: Neural models (LSTM/TFT) failed for trend {trend_id}: {e}"
+                # --- Model 2: StatsForecast Theta (min 10 points) ---
+                if n_points >= 10:
+                    try:
+                        active_models["theta"] = await asyncio.to_thread(
+                            fit_statsforecast_theta, df_counts
+                        )
+                    except Exception as e:
+                        logger.warning(f"Forecasting: Theta failed for trend {trend_id}: {e}")
+                else:
+                    logger.info(
+                        f"Forecasting: Theta declined for trend {trend_id} (points={n_points} < 10)"
                     )
-            else:
-                logger.info(
-                    f"Forecasting: Neural models declined for trend {trend_id} (points={n_points} < 14)"
-                )
 
-            # --- Model 6: ARIMA (min 30 points) ---
-            if n_points >= 30:
-                try:
-                    active_models["arima"] = await asyncio.to_thread(fit_arima, df_counts)
-                except Exception as e:
-                    logger.warning(f"Forecasting: ARIMA failed for trend {trend_id}: {e}")
-            else:
-                logger.info(
-                    f"Forecasting: ARIMA declined for trend {trend_id} (points={n_points} < 30)"
-                )
+                # --- Model 3: Exponential Smoothing (min 14 points) ---
+                if n_points >= 14:
+                    try:
+                        active_models["exponential-smoothing"] = await asyncio.to_thread(
+                            fit_exponential_smoothing, df_counts
+                        )
+                    except Exception as e:
+                        logger.warning(
+                            f"Forecasting: ExponentialSmoothing failed for trend {trend_id}: {e}"
+                        )
+                else:
+                    logger.info(
+                        f"Forecasting: ExponentialSmoothing declined for trend {trend_id} (points={n_points} < 14)"
+                    )
+
+                # --- Model 4 & 5: LSTM and TFT/Transformer (min 14 points) ---
+                if n_points >= 14:
+                    try:
+                        lstm_df, tft_df = await asyncio.to_thread(fit_lstm_and_transformer, df_counts)
+                        active_models["lstm"] = lstm_df
+                        active_models["transformer"] = tft_df
+                    except Exception as e:
+                        logger.warning(
+                            f"Forecasting: Neural models (LSTM/TFT) failed for trend {trend_id}: {e}"
+                        )
+                else:
+                    logger.info(
+                        f"Forecasting: Neural models declined for trend {trend_id} (points={n_points} < 14)"
+                    )
+
+                # --- Model 6: ARIMA (min 30 points) ---
+                if n_points >= 30:
+                    try:
+                        active_models["arima"] = await asyncio.to_thread(fit_arima, df_counts)
+                    except Exception as e:
+                        logger.warning(f"Forecasting: ARIMA failed for trend {trend_id}: {e}")
+                else:
+                    logger.info(
+                        f"Forecasting: ARIMA declined for trend {trend_id} (points={n_points} < 30)"
+                    )
 
             # Fallback to linear projection if all models failed
             if not active_models:
@@ -129,6 +211,7 @@ class ForecastingService:
                     "Forecasting: All ensemble models failed/declined. Falling back to linear projection."
                 )
                 active_models["prophet-fallback-linear"] = self._linear_fallback_predict(df_counts)
+
 
             # 4. Load/initialize learned weights
             meta = trend.metadata_ or {}
@@ -513,8 +596,22 @@ def fit_lstm_and_transformer(df: pd.DataFrame) -> tuple:
         )
         input_size = max(5, min(10, len(df) - 5))
         models = [
-            LSTM(h=21, max_steps=5, scaler_type="robust", input_size=input_size),
-            TFT(h=21, max_steps=5, scaler_type="robust", input_size=input_size),
+            LSTM(
+                h=21,
+                max_steps=5,
+                scaler_type="robust",
+                input_size=input_size,
+                enable_checkpointing=False,
+                logger=False,
+            ),
+            TFT(
+                h=21,
+                max_steps=5,
+                scaler_type="robust",
+                input_size=input_size,
+                enable_checkpointing=False,
+                logger=False,
+            ),
         ]
         nf = NeuralForecast(models=models, freq="D")
         nf.fit(df_nf)
@@ -534,3 +631,65 @@ def fit_lstm_and_transformer(df: pd.DataFrame) -> tuple:
     tft_df["yhat_upper"] = yhat_tft * 1.2 + 2.0
 
     return lstm_df, tft_df
+
+
+# ── Ray Remote Task Definitions ───────────────────────────────────
+
+import ray
+
+@ray.remote
+def ray_fit_prophet(df: pd.DataFrame) -> pd.DataFrame:
+    """Ray remote task to fit Prophet."""
+    import logging
+    from prophet import Prophet
+    logging.getLogger("cmdstanpy").setLevel(logging.WARNING)
+
+    m = Prophet(
+        daily_seasonality=False,
+        weekly_seasonality=False,
+        yearly_seasonality=False,
+        interval_width=0.80,
+    )
+    m.fit(df)
+    future = m.make_future_dataframe(periods=21, freq="D", include_history=False)
+    forecast = m.predict(future)
+    return forecast[["ds", "yhat", "yhat_lower", "yhat_upper"]]
+
+@ray.remote
+def ray_fit_statsforecast_theta(df: pd.DataFrame) -> pd.DataFrame:
+    """Ray remote task to fit StatsForecast Theta."""
+    return fit_statsforecast_theta(df)
+
+@ray.remote
+def ray_fit_exponential_smoothing(df: pd.DataFrame) -> pd.DataFrame:
+    """Ray remote task to fit Exponential Smoothing."""
+    return fit_exponential_smoothing(df)
+
+@ray.remote
+def ray_fit_arima(df: pd.DataFrame) -> pd.DataFrame:
+    """Ray remote task to fit ARIMA."""
+    return fit_arima(df)
+
+@ray.remote
+def ray_fit_lstm_and_transformer(df: pd.DataFrame, checkpoint_data: bytes | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Ray remote task to fit NeuralForecast models, using deserialized checkpoint if available."""
+    if checkpoint_data is not None:
+        import pickle
+        import numpy as np
+        try:
+            nf = pickle.loads(checkpoint_data)
+            pred = nf.predict(df.copy().assign(unique_id="trend")).reset_index()
+            
+            lstm_df = pd.DataFrame({"ds": pred["ds"], "yhat": pred["LSTM"]})
+            lstm_df["yhat_lower"] = np.maximum(0.0, lstm_df["yhat"].values * 0.8)
+            lstm_df["yhat_upper"] = lstm_df["yhat"].values * 1.2 + 2.0
+
+            tft_df = pd.DataFrame({"ds": pred["ds"], "yhat": pred["TFT"]})
+            tft_df["yhat_lower"] = np.maximum(0.0, tft_df["yhat"].values * 0.8)
+            tft_df["yhat_upper"] = tft_df["yhat"].values * 1.2 + 2.0
+
+            return lstm_df, tft_df
+        except Exception:
+            pass
+    return fit_lstm_and_transformer(df)
+
