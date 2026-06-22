@@ -55,6 +55,10 @@ async def clear_db():
         await session.commit()
 
 
+@pytest.mark.skipif(
+    os.getenv("CI") == "true" and os.getenv("RUN_BENCHMARKS") != "true",
+    reason="Skip resource-heavy Ray benchmark on CI to avoid locks",
+)
 @pytest.mark.asyncio
 async def test_ray_benchmark():
     print("\n" + "=" * 60)
