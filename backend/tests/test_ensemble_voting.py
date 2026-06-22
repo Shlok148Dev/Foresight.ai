@@ -43,8 +43,8 @@ async def test_ensemble_voting_combination_and_weights(db_session):
     with (
         patch("app.services.forecasting.async_session_factory", mock_factory),
         patch("app.services.forecasting.kafka_producer.publish", mock_kafka),
+        patch("app.services.forecasting.init_ray", return_value=False),
     ):
-
         res = await forecasting_service.generate_trend_forecast(str(trend_id))
 
         assert res["status"] == "success"
