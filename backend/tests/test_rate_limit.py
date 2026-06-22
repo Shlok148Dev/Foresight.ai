@@ -5,7 +5,8 @@ Tests for the rate limiting middleware.
 """
 
 import pytest
-from app.middleware.rate_limit import RATE_LIMITS, EXEMPT_PATHS
+
+from app.middleware.rate_limit import EXEMPT_PATHS, RATE_LIMITS
 
 
 class TestRateLimitConfig:

@@ -7,8 +7,6 @@ Run: pytest tests/test_supabase.py -v -m integration
 """
 
 import pytest
-import os
-
 
 # Skip entire module if no Supabase credentials
 pytestmark = pytest.mark.integration
@@ -34,23 +32,27 @@ async def test_supabase_insert_and_query_user(supabase_client):
     test_email = f"integration-{test_id[:8]}@test.foresight.ai"
 
     # Insert
-    result = supabase_client.table("users").insert({
-        "email": test_email,
-        "username": f"test_{test_id[:8]}",
-        "password_hash": "$2b$12$test_hash_not_real",
-        "role": "free",
-        "is_active": True,
-        "is_verified": False,
-    }).execute()
+    result = (
+        supabase_client.table("users")
+        .insert(
+            {
+                "email": test_email,
+                "username": f"test_{test_id[:8]}",
+                "password_hash": "$2b$12$test_hash_not_real",
+                "role": "free",
+                "is_active": True,
+                "is_verified": False,
+            }
+        )
+        .execute()
+    )
 
     assert len(result.data) == 1
     created_user = result.data[0]
     assert created_user["email"] == test_email
 
     # Query back
-    query_result = supabase_client.table("users").select("*").eq(
-        "email", test_email
-    ).execute()
+    query_result = supabase_client.table("users").select("*").eq("email", test_email).execute()
     assert len(query_result.data) == 1
     assert query_result.data[0]["username"] == f"test_{test_id[:8]}"
 
@@ -61,14 +63,19 @@ async def test_supabase_insert_and_query_user(supabase_client):
 @pytest.mark.asyncio
 async def test_supabase_insert_signal(supabase_client):
     """Test signal ingestion via Supabase REST API."""
-    import uuid
 
-    result = supabase_client.table("signals").insert({
-        "text": "Integration test signal — testing Supabase connectivity",
-        "platform": "github",
-        "author": "@foresight-ci",
-        "language": "en",
-    }).execute()
+    result = (
+        supabase_client.table("signals")
+        .insert(
+            {
+                "text": "Integration test signal — testing Supabase connectivity",
+                "platform": "github",
+                "author": "@foresight-ci",
+                "language": "en",
+            }
+        )
+        .execute()
+    )
 
     assert len(result.data) == 1
     signal = result.data[0]
@@ -82,7 +89,7 @@ async def test_supabase_insert_signal(supabase_client):
 async def test_supabase_pgvector_extension(supabase_client):
     """Verify pgvector extension is enabled on Supabase."""
     # This query checks if the vector extension is installed
-    result = supabase_client.rpc("check_extension", {"ext_name": "vector"}).execute()
+    supabase_client.rpc("check_extension", {"ext_name": "vector"}).execute()
     # If the RPC doesn't exist, we can check via a simpler method
     # The extension should have been created by our migration SQL
 

@@ -1,9 +1,12 @@
-import pytest
-from unittest.mock import AsyncMock, patch
 from datetime import datetime
+from unittest.mock import patch
+
+import pytest
+
 from app.schemas.kafka_events import SignalIngested, SignalProcessed
-from app.services.kafka_producer import KafkaProducerService
 from app.services.kafka_consumer import BaseConsumer
+from app.services.kafka_producer import KafkaProducerService
+
 
 class DummyConsumer(BaseConsumer):
     def __init__(self):
@@ -17,9 +20,7 @@ class DummyConsumer(BaseConsumer):
 def test_kafka_event_schemas():
     # Test SignalIngested schema
     ingested = SignalIngested(
-        signal_id="sig-123",
-        text="Quantum computing breakthrough",
-        platform="twitter"
+        signal_id="sig-123", text="Quantum computing breakthrough", platform="twitter"
     )
     data = ingested.model_dump()
     assert data["signal_id"] == "sig-123"
@@ -28,11 +29,7 @@ def test_kafka_event_schemas():
     assert isinstance(ingested.timestamp, datetime)
 
     # Test SignalProcessed schema
-    processed = SignalProcessed(
-        signal_id="sig-123",
-        trend_id="det-456",
-        category="Tech"
-    )
+    processed = SignalProcessed(signal_id="sig-123", trend_id="det-456", category="Tech")
     p_data = processed.model_dump()
     assert p_data["signal_id"] == "sig-123"
     assert p_data["trend_id"] == "det-456"
@@ -55,10 +52,15 @@ async def test_producer_disabled():
 
 @pytest.mark.asyncio
 async def test_producer_graceful_degradation():
-    with patch.dict("os.environ", {"KAFKA_ENABLED": "true", "KAFKA_BOOTSTRAP_SERVERS": "invalid_host:9092"}):
+    with patch.dict(
+        "os.environ", {"KAFKA_ENABLED": "true", "KAFKA_BOOTSTRAP_SERVERS": "invalid_host:9092"}
+    ):
         producer = KafkaProducerService()
         # Mock AIOKafkaProducer start to fail
-        with patch("app.services.kafka_producer.AIOKafkaProducer", side_effect=Exception("Connection failed")):
+        with patch(
+            "app.services.kafka_producer.AIOKafkaProducer",
+            side_effect=Exception("Connection failed"),
+        ):
             await producer.start()
             assert producer.enabled is True
             assert producer._producer is None

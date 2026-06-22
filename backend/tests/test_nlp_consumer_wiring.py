@@ -1,11 +1,13 @@
-import pytest
-from unittest.mock import AsyncMock, patch, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
+
+import pytest
 from sqlalchemy.future import select
 
-from app.models.database import Signal, FailedSignal, PlatformType
-from app.services.kafka_consumer import SignalConsumer
+from app.models.database import FailedSignal, PlatformType, Signal
 from app.services.embeddings import faiss_index_service
+from app.services.kafka_consumer import SignalConsumer
+
 
 @pytest.mark.asyncio
 async def test_signal_consumer_pipeline_success(db_session):
@@ -16,7 +18,7 @@ async def test_signal_consumer_pipeline_success(db_session):
         text="A very exciting tech breakthrough in artificial intelligence occurred today!",
         platform=PlatformType.REDDIT,
         author="ai_watcher",
-        url="http://test.com/ai"
+        url="http://test.com/ai",
     )
     db_session.add(signal)
     await db_session.commit()
@@ -31,27 +33,24 @@ async def test_signal_consumer_pipeline_success(db_session):
 
     with patch("app.services.kafka_consumer.async_session_factory", mock_factory):
         consumer = SignalConsumer()
-        
-        message = {
-            "signal_id": str(sig_id),
-            "text": signal.text,
-            "platform": signal.platform.value
-        }
-        
+
+        message = {"signal_id": str(sig_id), "text": signal.text, "platform": signal.platform.value}
+
         await consumer.process_message(message)
-        
+
         # Verify signal was updated in DB
         res = await db_session.execute(select(Signal).where(Signal.id == sig_id))
         updated_sig = res.scalar_one()
-        
+
         assert updated_sig.sentiment == "positive"
         assert updated_sig.category == "tech"
         assert len(updated_sig.embedding) == 384
         assert "breakthrough" in updated_sig.keywords
-        
+
         # Verify FAISS index size increased
         assert len(faiss_index_service.signals) == initial_faiss_size + 1
         assert faiss_index_service.signals[-1]["id"] == str(sig_id)
+
 
 @pytest.mark.asyncio
 async def test_signal_consumer_pipeline_dlq_malformed(db_session):
@@ -61,18 +60,16 @@ async def test_signal_consumer_pipeline_dlq_malformed(db_session):
 
     with patch("app.services.kafka_consumer.async_session_factory", mock_factory):
         consumer = SignalConsumer()
-        
+
         # Malformed message (missing text/platform)
-        message = {
-            "signal_id": str(uuid4())
-        }
-        
+        message = {"signal_id": str(uuid4())}
+
         await consumer.process_message(message)
-        
+
         # Verify a failed signal record was created in the DLQ table
         res = await db_session.execute(select(FailedSignal))
         failed_records = res.scalars().all()
-        
+
         assert len(failed_records) == 1
         assert "Missing required fields" in failed_records[0].error_message
         assert failed_records[0].raw_message == message

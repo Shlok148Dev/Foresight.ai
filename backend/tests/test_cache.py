@@ -4,22 +4,23 @@ Foresight — Redis Cache Tests
 Tests for cache operations (uses mock Redis).
 """
 
+from unittest.mock import AsyncMock, patch
+
 import pytest
-import pytest_asyncio
-from unittest.mock import AsyncMock, patch, MagicMock
+
 from app.cache.redis_cache import (
+    cache_delete,
     cache_get,
     cache_set,
-    cache_delete,
-    signal_list_key,
     signal_detail_key,
-    trend_list_key,
+    signal_list_key,
     trend_detail_key,
+    trend_list_key,
     user_session_key,
 )
 
-
 # ── Key Builder Tests ────────────────────────────────────────────
+
 
 class TestKeyBuilders:
     def test_signal_list_key_default(self):
@@ -55,6 +56,7 @@ class TestKeyBuilders:
 
 # ── Cache Operations Tests (with mock) ───────────────────────────
 
+
 class TestCacheOperations:
     @pytest.mark.asyncio
     async def test_cache_get_returns_none_when_redis_unavailable(self):
@@ -82,7 +84,9 @@ class TestCacheOperations:
         mock_redis = AsyncMock()
         mock_redis.get = AsyncMock(return_value='{"key": "value"}')
 
-        with patch("app.cache.redis_cache.get_redis", new_callable=AsyncMock, return_value=mock_redis):
+        with patch(
+            "app.cache.redis_cache.get_redis", new_callable=AsyncMock, return_value=mock_redis
+        ):
             result = await cache_get("test-key")
             assert result == {"key": "value"}
 
@@ -92,6 +96,8 @@ class TestCacheOperations:
         mock_redis = AsyncMock()
         mock_redis.set = AsyncMock(return_value=True)
 
-        with patch("app.cache.redis_cache.get_redis", new_callable=AsyncMock, return_value=mock_redis):
+        with patch(
+            "app.cache.redis_cache.get_redis", new_callable=AsyncMock, return_value=mock_redis
+        ):
             result = await cache_set("test-key", {"data": 42}, ttl=60)
             assert result is True
