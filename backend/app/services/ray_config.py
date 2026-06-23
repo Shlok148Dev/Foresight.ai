@@ -4,6 +4,7 @@ import logging
 
 logger = logging.getLogger("foresight.ray")
 
+
 def init_ray() -> bool:
     """
     Initializes Ray for distributed task execution.
@@ -15,10 +16,12 @@ def init_ray() -> bool:
 
     # Check environment variable for Ray cluster address (e.g. for multi-node K8s)
     ray_address = os.getenv("RAY_ADDRESS")
-    
+
     # Check if Ray is disabled
     if os.getenv("RAY_DISABLED", "false").lower() in ("true", "1", "yes"):
-        logger.warning("Ray is explicitly disabled via env var. Falling back to in-process execution.")
+        logger.warning(
+            "Ray is explicitly disabled via env var. Falling back to in-process execution."
+        )
         return False
 
     backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
@@ -33,13 +36,21 @@ def init_ray() -> bool:
             cpu_count = os.cpu_count() or 1
             num_cpus = max(1, cpu_count // 2)
             logger.info(f"Initializing local Ray cluster with num_cpus={num_cpus}")
-            ray.init(num_cpus=num_cpus, ignore_reinit_error=True, logging_level=logging.WARNING, runtime_env=runtime_env)
-        
+            ray.init(
+                num_cpus=num_cpus,
+                ignore_reinit_error=True,
+                logging_level=logging.WARNING,
+                runtime_env=runtime_env,
+            )
+
         logger.info("Ray initialized successfully.")
         return True
     except Exception as e:
-        logger.warning(f"Failed to initialize Ray cluster: {e}. Falling back to in-process execution.")
+        logger.warning(
+            f"Failed to initialize Ray cluster: {e}. Falling back to in-process execution."
+        )
         return False
+
 
 def shutdown_ray():
     """Shutdown Ray cluster connections if active."""

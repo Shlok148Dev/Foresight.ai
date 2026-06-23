@@ -7,6 +7,7 @@ from aiokafka.errors import KafkaError
 
 logger = logging.getLogger("foresight.kafka_producer")
 
+
 class KafkaProducerService:
     def __init__(self) -> None:
         self.bootstrap_servers = os.getenv("KAFKA_BOOTSTRAP_SERVERS", "localhost:9092")
@@ -21,7 +22,7 @@ class KafkaProducerService:
         try:
             self._producer = AIOKafkaProducer(
                 bootstrap_servers=self.bootstrap_servers,
-                value_serializer=lambda v: json.dumps(v, default=str).encode("utf-8")
+                value_serializer=lambda v: json.dumps(v, default=str).encode("utf-8"),
             )
             await self._producer.start()
             logger.info("Kafka producer started successfully.")
@@ -49,6 +50,7 @@ class KafkaProducerService:
             logger.debug(f"Published message to {topic}")
         except Exception as e:
             logger.warning(f"Failed to publish message to Kafka topic {topic}: {e}")
+
 
 # Singleton instance
 kafka_producer = KafkaProducerService()

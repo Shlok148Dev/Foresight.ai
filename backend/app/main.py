@@ -26,11 +26,16 @@ from app.middleware.security import SecurityHeadersMiddleware
 
 class JSONFormatter(logging.Formatter):
     def format(self, record):
-        return json.dumps({
-            "timestamp": datetime.utcnow().isoformat() + "Z",
-            "level": record.levelname, "logger": record.name,
-            "message": record.getMessage(), "module": record.module,
-        })
+        return json.dumps(
+            {
+                "timestamp": datetime.utcnow().isoformat() + "Z",
+                "level": record.levelname,
+                "logger": record.name,
+                "message": record.getMessage(),
+                "module": record.module,
+            }
+        )
+
 
 def setup_logging():
     logger = logging.getLogger("foresight")
@@ -40,6 +45,7 @@ def setup_logging():
     logger.setLevel(logging.INFO)
     return logger
 
+
 logger = setup_logging()
 
 
@@ -48,10 +54,11 @@ async def lifespan(app: FastAPI):
     logger.info("Foresight backend starting...")
     await init_db()
     await kafka_producer.start()
-    
+
     # Warm up FAISS index
     try:
         from app.services.embeddings import faiss_index_service
+
         await faiss_index_service.warmup()
     except Exception as e:
         logger.error(f"Failed to run embeddings warmup: {e}")
@@ -83,10 +90,10 @@ async def lifespan(app: FastAPI):
         await app.state.forecast_consumer.start()
     except Exception as e:
         logger.error(f"Failed to start ForecastConsumer: {e}")
-        
+
     yield
     logger.info("Foresight backend shutting down...")
-    
+
     # Stop ingestion and consumer services
     try:
         await ingestion_orchestrator.stop()
@@ -161,7 +168,11 @@ app.middleware("http")(metrics_middleware)
 @app.get("/health", tags=["system"])
 @app.get("/api/health", tags=["system"])
 async def health():
-    return {"status": "healthy", "version": "0.3.0", "timestamp": datetime.utcnow().isoformat() + "Z"}
+    return {
+        "status": "healthy",
+        "version": "0.3.0",
+        "timestamp": datetime.utcnow().isoformat() + "Z",
+    }
 
 
 @app.get("/", tags=["system"])

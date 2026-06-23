@@ -18,7 +18,6 @@ from app.services.ray_config import init_ray
 logger = logging.getLogger("foresight.forecasting")
 
 
-
 class ForecastingService:
     """Prophet-based time-series forecasting service for trend detections."""
 
@@ -66,8 +65,10 @@ class ForecastingService:
             ray_initialized = init_ray()
 
             if ray_initialized:
-                logger.info(f"Forecasting: Running ensemble models in parallel on Ray cluster for trend {trend_id}")
-                
+                logger.info(
+                    f"Forecasting: Running ensemble models in parallel on Ray cluster for trend {trend_id}"
+                )
+
                 # Check for global checkpoint data
                 checkpoint_data = None
                 checkpoint_path = os.path.join(
@@ -85,39 +86,51 @@ class ForecastingService:
 
                 # Submit Ray tasks
                 tasks = {}
-                
+
                 # Prophet
                 tasks[ray_fit_prophet.remote(df_counts)] = "prophet"
-                
+
                 # Theta
                 if n_points >= 10:
                     tasks[ray_fit_statsforecast_theta.remote(df_counts)] = "theta"
                 else:
-                    logger.info(f"Forecasting: Theta declined for trend {trend_id} (points={n_points} < 10)")
-                
+                    logger.info(
+                        f"Forecasting: Theta declined for trend {trend_id} (points={n_points} < 10)"
+                    )
+
                 # Exponential Smoothing
                 if n_points >= 14:
                     tasks[ray_fit_exponential_smoothing.remote(df_counts)] = "exponential-smoothing"
                 else:
-                    logger.info(f"Forecasting: ExponentialSmoothing declined for trend {trend_id} (points={n_points} < 14)")
-                
+                    logger.info(
+                        f"Forecasting: ExponentialSmoothing declined for trend {trend_id} (points={n_points} < 14)"
+                    )
+
                 # LSTM and TFT
                 if n_points >= 14:
-                    tasks[ray_fit_lstm_and_transformer.remote(df_counts, checkpoint_ref)] = "neural-models"
+                    tasks[ray_fit_lstm_and_transformer.remote(df_counts, checkpoint_ref)] = (
+                        "neural-models"
+                    )
                 else:
-                    logger.info(f"Forecasting: Neural models declined for trend {trend_id} (points={n_points} < 14)")
-                
+                    logger.info(
+                        f"Forecasting: Neural models declined for trend {trend_id} (points={n_points} < 14)"
+                    )
+
                 # ARIMA
                 if n_points >= 30:
                     tasks[ray_fit_arima.remote(df_counts)] = "arima"
                 else:
-                    logger.info(f"Forecasting: ARIMA declined for trend {trend_id} (points={n_points} < 30)")
+                    logger.info(
+                        f"Forecasting: ARIMA declined for trend {trend_id} (points={n_points} < 30)"
+                    )
 
                 # Wait with timeout
                 object_refs = list(tasks.keys())
                 timeout_sec = 15.0
-                ready_refs, remaining_refs = ray.wait(object_refs, num_returns=len(object_refs), timeout=timeout_sec)
-                
+                ready_refs, remaining_refs = ray.wait(
+                    object_refs, num_returns=len(object_refs), timeout=timeout_sec
+                )
+
                 # Retrieve results
                 for ref in ready_refs:
                     model_name = tasks[ref]
@@ -131,25 +144,37 @@ class ForecastingService:
                     except Exception as e:
                         logger.warning(f"Forecasting: Model {model_name} failed on Ray: {e}")
                         if model_name == "prophet":
-                            active_models["prophet-fallback-linear"] = self._linear_fallback_predict(df_counts)
+                            active_models["prophet-fallback-linear"] = (
+                                self._linear_fallback_predict(df_counts)
+                            )
 
                 # Handle timeout remaining tasks
                 for ref in remaining_refs:
                     model_name = tasks[ref]
-                    logger.warning(f"Forecasting: Model {model_name} timed out on Ray after {timeout_sec}s")
+                    logger.warning(
+                        f"Forecasting: Model {model_name} timed out on Ray after {timeout_sec}s"
+                    )
                     if model_name == "prophet":
-                        active_models["prophet-fallback-linear"] = self._linear_fallback_predict(df_counts)
-            
+                        active_models["prophet-fallback-linear"] = self._linear_fallback_predict(
+                            df_counts
+                        )
+
             else:
-                logger.info(f"Forecasting: Ray not available. Running ensemble in-process for trend {trend_id}")
+                logger.info(
+                    f"Forecasting: Ray not available. Running ensemble in-process for trend {trend_id}"
+                )
                 # --- Model 1: Prophet (Always runs) ---
                 try:
-                    active_models["prophet"] = await asyncio.to_thread(self._fit_and_predict, df_counts)
+                    active_models["prophet"] = await asyncio.to_thread(
+                        self._fit_and_predict, df_counts
+                    )
                 except Exception as e:
                     logger.warning(
                         f"Forecasting: Prophet failed for trend {trend_id}: {e}. Falling back to linear projection."
                     )
-                    active_models["prophet-fallback-linear"] = self._linear_fallback_predict(df_counts)
+                    active_models["prophet-fallback-linear"] = self._linear_fallback_predict(
+                        df_counts
+                    )
 
                 # --- Model 2: StatsForecast Theta (min 10 points) ---
                 if n_points >= 10:
@@ -182,7 +207,9 @@ class ForecastingService:
                 # --- Model 4 & 5: LSTM and TFT/Transformer (min 14 points) ---
                 if n_points >= 14:
                     try:
-                        lstm_df, tft_df = await asyncio.to_thread(fit_lstm_and_transformer, df_counts)
+                        lstm_df, tft_df = await asyncio.to_thread(
+                            fit_lstm_and_transformer, df_counts
+                        )
                         active_models["lstm"] = lstm_df
                         active_models["transformer"] = tft_df
                     except Exception as e:
@@ -211,7 +238,6 @@ class ForecastingService:
                     "Forecasting: All ensemble models failed/declined. Falling back to linear projection."
                 )
                 active_models["prophet-fallback-linear"] = self._linear_fallback_predict(df_counts)
-
 
             # 4. Load/initialize learned weights
             meta = trend.metadata_ or {}
@@ -637,11 +663,13 @@ def fit_lstm_and_transformer(df: pd.DataFrame) -> tuple:
 
 import ray
 
+
 @ray.remote
 def ray_fit_prophet(df: pd.DataFrame) -> pd.DataFrame:
     """Ray remote task to fit Prophet."""
     import logging
     from prophet import Prophet
+
     logging.getLogger("cmdstanpy").setLevel(logging.WARNING)
 
     m = Prophet(
@@ -655,31 +683,38 @@ def ray_fit_prophet(df: pd.DataFrame) -> pd.DataFrame:
     forecast = m.predict(future)
     return forecast[["ds", "yhat", "yhat_lower", "yhat_upper"]]
 
+
 @ray.remote
 def ray_fit_statsforecast_theta(df: pd.DataFrame) -> pd.DataFrame:
     """Ray remote task to fit StatsForecast Theta."""
     return fit_statsforecast_theta(df)
+
 
 @ray.remote
 def ray_fit_exponential_smoothing(df: pd.DataFrame) -> pd.DataFrame:
     """Ray remote task to fit Exponential Smoothing."""
     return fit_exponential_smoothing(df)
 
+
 @ray.remote
 def ray_fit_arima(df: pd.DataFrame) -> pd.DataFrame:
     """Ray remote task to fit ARIMA."""
     return fit_arima(df)
 
+
 @ray.remote
-def ray_fit_lstm_and_transformer(df: pd.DataFrame, checkpoint_data: bytes | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
+def ray_fit_lstm_and_transformer(
+    df: pd.DataFrame, checkpoint_data: bytes | None = None
+) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Ray remote task to fit NeuralForecast models, using deserialized checkpoint if available."""
     if checkpoint_data is not None:
         import pickle
         import numpy as np
+
         try:
             nf = pickle.loads(checkpoint_data)
             pred = nf.predict(df.copy().assign(unique_id="trend")).reset_index()
-            
+
             lstm_df = pd.DataFrame({"ds": pred["ds"], "yhat": pred["LSTM"]})
             lstm_df["yhat_lower"] = np.maximum(0.0, lstm_df["yhat"].values * 0.8)
             lstm_df["yhat_upper"] = lstm_df["yhat"].values * 1.2 + 2.0
@@ -692,4 +727,3 @@ def ray_fit_lstm_and_transformer(df: pd.DataFrame, checkpoint_data: bytes | None
         except Exception:
             pass
     return fit_lstm_and_transformer(df)
-

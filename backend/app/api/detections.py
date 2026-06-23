@@ -18,8 +18,11 @@ from app.models.database import Trend, SpreadStage, User, Forecast
 from app.services.auth import get_current_user
 from app.schemas.anomaly import AnomalyResponse
 from app.cache.redis_cache import (
-    cache_get, cache_set, cache_delete_pattern,
-    trend_list_key, trend_detail_key,
+    cache_get,
+    cache_set,
+    cache_delete_pattern,
+    trend_list_key,
+    trend_detail_key,
 )
 
 logger = logging.getLogger("foresight.api.trends")
@@ -27,6 +30,7 @@ router = APIRouter(prefix="/trends", tags=["trends"])
 
 
 # ── Schemas ──────────────────────────────────────────────────────
+
 
 class TrendOut(BaseModel):
     id: str
@@ -63,6 +67,7 @@ class PipelineResponse(BaseModel):
 
 # ── Helper ───────────────────────────────────────────────────────
 
+
 def _trend_to_out(d: Trend) -> TrendOut:
     return TrendOut(
         id=str(d.id),
@@ -83,13 +88,16 @@ def _trend_to_out(d: Trend) -> TrendOut:
 
 # ── Endpoints ────────────────────────────────────────────────────
 
+
 @router.get("/", response_model=TrendListResponse)
 async def list_trends(
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     stage: Optional[SpreadStage] = None,
     min_confidence: Optional[float] = Query(default=None, ge=0.0, le=1.0),
-    sort_by: str = Query(default="confidence", pattern="^(confidence|velocity|signal_count|first_seen)$"),
+    sort_by: str = Query(
+        default="confidence", pattern="^(confidence|velocity|signal_count|first_seen)$"
+    ),
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
@@ -102,9 +110,7 @@ async def list_trends(
         - sort_by: confidence | velocity | signal_count | first_seen
     """
     # Check cache first
-    cache_key = trend_list_key(
-        stage=stage.value if stage else None, limit=limit, offset=offset
-    )
+    cache_key = trend_list_key(stage=stage.value if stage else None, limit=limit, offset=offset)
     cached = await cache_get(cache_key)
     if cached:
         return TrendListResponse(**cached)
@@ -132,9 +138,7 @@ async def list_trends(
     total_result = await db.execute(count_query)
     total = total_result.scalar() or 0
 
-    result = await db.execute(
-        query.order_by(sort_column).limit(limit).offset(offset)
-    )
+    result = await db.execute(query.order_by(sort_column).limit(limit).offset(offset))
     detections = result.scalars().all()
 
     response = TrendListResponse(
@@ -212,10 +216,7 @@ async def trend_stage_summary(
     user: User = Depends(get_current_user),
 ):
     """Get a summary count of emerging trends by stage."""
-    result = await db.execute(
-        select(Trend.stage, func.count(Trend.id))
-        .group_by(Trend.stage)
-    )
+    result = await db.execute(select(Trend.stage, func.count(Trend.id)).group_by(Trend.stage))
 
     summary = {row[0].value: row[1] for row in result.all()}
 
@@ -272,6 +273,7 @@ async def get_detection_anomalies(
 
 # ── Route Stubs (Phase 3 Targets) ──────────────────────────────
 
+
 @router.get("/{id}/forecast")
 async def get_trend_forecast(
     id: str,
@@ -280,6 +282,7 @@ async def get_trend_forecast(
 ):
     """Get 21-day Prophet prediction forecast."""
     from uuid import UUID
+
     try:
         uid = UUID(id)
     except ValueError:
@@ -303,7 +306,7 @@ async def get_trend_forecast(
             "status": "insufficient_data",
             "message": "Forecast available once more signal history accumulates",
             "trend_id": id,
-            "predictions": []
+            "predictions": [],
         }
 
     return {
@@ -319,10 +322,10 @@ async def get_trend_forecast(
                 "predicted_mentions": f.predicted_mentions,
                 "predicted_stage": f.predicted_stage.value if f.predicted_stage else None,
                 "confidence_lower": f.confidence_lower,
-                "confidence_upper": f.confidence_upper
+                "confidence_upper": f.confidence_upper,
             }
             for f in forecasts
-        ]
+        ],
     }
 
 
@@ -335,6 +338,7 @@ async def get_trend_propagation(
     """Get influence propagation graph structure."""
     from uuid import UUID
     from app.models.database import Propagation
+
     try:
         uid = UUID(id)
     except ValueError:
@@ -346,9 +350,7 @@ async def get_trend_propagation(
     if not trend:
         raise HTTPException(status_code=404, detail="Trend not found")
 
-    result = await db.execute(
-        select(Propagation).where(Propagation.trend_id == uid)
-    )
+    result = await db.execute(select(Propagation).where(Propagation.trend_id == uid))
     prop = result.scalar_one_or_none()
 
     if not prop:
@@ -357,7 +359,7 @@ async def get_trend_propagation(
             "trend_id": id,
             "nodes": [],
             "edges": [],
-            "virality_coefficient": 0.0
+            "virality_coefficient": 0.0,
         }
 
     return {
@@ -367,7 +369,7 @@ async def get_trend_propagation(
         "edges": prop.spread_path.get("edges", []),
         "virality_coefficient": prop.virality_coefficient,
         "decay_probability": prop.decay_probability,
-        "mainstream_eta_hours": prop.mainstream_eta_hours
+        "mainstream_eta_hours": prop.mainstream_eta_hours,
     }
 
 
@@ -380,6 +382,7 @@ async def get_trend_anomalies(
     """Get detected anomalies for a trend."""
     from uuid import UUID
     from app.models.database import Anomaly
+
     try:
         uid = UUID(id)
     except ValueError:
@@ -392,9 +395,7 @@ async def get_trend_anomalies(
         raise HTTPException(status_code=404, detail="Trend not found")
 
     result = await db.execute(
-        select(Anomaly)
-        .where(Anomaly.trend_id == uid)
-        .order_by(Anomaly.created_at.desc())
+        select(Anomaly).where(Anomaly.trend_id == uid).order_by(Anomaly.created_at.desc())
     )
     anomalies = result.scalars().all()
 
@@ -410,10 +411,8 @@ async def get_trend_anomalies(
                 "confidence": an.confidence,
                 "baseline_value": an.baseline_value,
                 "observed_value": an.observed_value,
-                "metadata": an.metadata_
+                "metadata": an.metadata_,
             }
             for an in anomalies
-        ]
+        ],
     }
-
-

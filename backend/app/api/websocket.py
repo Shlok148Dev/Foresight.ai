@@ -107,6 +107,7 @@ manager = ConnectionManager()
 
 # ── Background Stats Broadcaster ───────────────────────────────────
 
+
 async def stats_broadcaster() -> None:
     """Periodically broadcasts signal and detection counts to /ws/stats."""
     while True:
@@ -143,6 +144,7 @@ stats_task: asyncio.Task | None = None
 @router.on_event("startup")
 async def start_stats_broadcaster() -> None:
     import os
+
     if os.getenv("TESTING") == "true" or os.getenv("APP_ENV") == "testing":
         logger.info("Skipping stats broadcaster background task during testing.")
         return
@@ -162,6 +164,7 @@ async def stop_stats_broadcaster() -> None:
 
 
 # ── Endpoints ─────────────────────────────────────────────────────
+
 
 @router.websocket("/ws/signals")
 async def ws_signals(websocket: WebSocket) -> None:
@@ -212,14 +215,13 @@ async def ws_stats(websocket: WebSocket) -> None:
             signal_count = 0
             detections_count = 0
 
-        await websocket.send_json({
-            "type": "connected",
-            "channel": "stats",
-            "data": {
-                "signal_count": signal_count,
-                "active_detections": detections_count
+        await websocket.send_json(
+            {
+                "type": "connected",
+                "channel": "stats",
+                "data": {"signal_count": signal_count, "active_detections": detections_count},
             }
-        })
+        )
         while True:
             data = await websocket.receive_text()
             if data == "ping":

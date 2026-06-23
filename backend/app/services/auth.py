@@ -47,8 +47,10 @@ security = HTTPBearer(auto_error=False)
 
 # ── Pydantic Schemas ─────────────────────────────────────────────
 
+
 class RegisterRequest(BaseModel):
     """User registration payload."""
+
     email: EmailStr
     username: str = Field(min_length=3, max_length=100, pattern=r"^[a-zA-Z0-9_-]+$")
     password: str = Field(min_length=8, max_length=128)
@@ -57,12 +59,14 @@ class RegisterRequest(BaseModel):
 
 class LoginRequest(BaseModel):
     """User login payload."""
+
     email: EmailStr
     password: str
 
 
 class TokenResponse(BaseModel):
     """JWT token pair returned on login/register."""
+
     access_token: str
     refresh_token: str
     token_type: str = "bearer"
@@ -71,6 +75,7 @@ class TokenResponse(BaseModel):
 
 class UserResponse(BaseModel):
     """Public user profile (no password hash)."""
+
     id: str
     email: str
     username: str
@@ -86,12 +91,14 @@ class UserResponse(BaseModel):
 
 class TokenData(BaseModel):
     """Decoded JWT payload."""
+
     sub: str  # user_id
     type: str  # "access" or "refresh"
     exp: datetime
 
 
 # ── Password Utilities ───────────────────────────────────────────
+
 
 def hash_password(password: str) -> str:
     """Hash a password using bcrypt (12 rounds)."""
@@ -104,6 +111,7 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
 
 
 # ── Token Creation ───────────────────────────────────────────────
+
 
 def create_access_token(user_id: str) -> str:
     """
@@ -147,6 +155,7 @@ def create_token_pair(user_id: str) -> TokenResponse:
 
 # ── Token Verification ──────────────────────────────────────────
 
+
 def decode_token(token: str) -> TokenData:
     """
     Decode and validate a JWT token.
@@ -177,13 +186,14 @@ def decode_token(token: str) -> TokenData:
 
 # ── FastAPI Dependencies ─────────────────────────────────────────
 
+
 async def get_current_user(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(security),
     db: AsyncSession = Depends(get_db),
 ) -> User:
     """
     FastAPI dependency: extracts and validates JWT, returns User object.
-    
+
     Usage:
         @router.get("/me")
         async def profile(user: User = Depends(get_current_user)):
@@ -203,9 +213,7 @@ async def get_current_user(
             detail="Invalid token type: expected access token",
         )
 
-    result = await db.execute(
-        select(User).where(User.id == UUID(token_data.sub))
-    )
+    result = await db.execute(select(User).where(User.id == UUID(token_data.sub)))
     user = result.scalar_one_or_none()
 
     if user is None:
@@ -236,6 +244,7 @@ async def get_current_active_admin(
 
 
 # ── Service Functions ────────────────────────────────────────────
+
 
 async def register_user(data: RegisterRequest, db: AsyncSession) -> tuple[User, TokenResponse]:
     """

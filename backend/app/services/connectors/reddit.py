@@ -10,6 +10,7 @@ from app.services.connectors.registry import register_connector
 
 logger = logging.getLogger("foresight.connectors.reddit")
 
+
 @register_connector("reddit")
 class RedditConnector(BaseConnector):
     """
@@ -17,9 +18,12 @@ class RedditConnector(BaseConnector):
     Uses official OAuth credentials if set, otherwise falls back to public
     subreddit .json endpoints (with appropriate User-Agent styling).
     """
+
     def __init__(self) -> None:
         super().__init__(PlatformType.REDDIT)
-        self.subreddits = self._get_env_list("SUBREDDITS", ["technology", "artificial", "startups", "programming"])
+        self.subreddits = self._get_env_list(
+            "SUBREDDITS", ["technology", "artificial", "startups", "programming"]
+        )
         self.client_id = os.getenv("REDDIT_CLIENT_ID")
         self.client_secret = os.getenv("REDDIT_CLIENT_SECRET")
         self.state_cursor = str(int(time.time() - 3600))  # Created UTC timestamp cursor
@@ -33,7 +37,7 @@ class RedditConnector(BaseConnector):
     async def fetch_raw_data(self) -> List[Dict[str, Any]]:
         results = []
         user_agent = "ForesightTrendIntelligence/0.3.0 (by /u/shlok148)"
-        
+
         # Determine strategy
         if self.client_id and self.client_secret:
             logger.info("Reddit: Using official authenticated client credentials flow.")
@@ -41,12 +45,12 @@ class RedditConnector(BaseConnector):
         else:
             logger.info("Reddit: No API credentials found. Falling back to public subreddit feeds.")
             results = await self._fetch_via_public_feeds(user_agent)
-            
+
         # Update cursor
         if results:
             max_created = max(float(item.get("created_utc", 0)) for item in results)
             self.state_cursor = str(int(max_created))
-            
+
         return results
 
     async def _fetch_via_oauth(self, user_agent: str) -> List[Dict[str, Any]]:
@@ -56,11 +60,11 @@ class RedditConnector(BaseConnector):
                 "https://www.reddit.com/api/v1/access_token",
                 auth=(self.client_id, self.client_secret),
                 data={"grant_type": "client_credentials"},
-                headers={"User-Agent": user_agent}
+                headers={"User-Agent": user_agent},
             )
             token_response.raise_for_status()
             token = token_response.json().get("access_token")
-            
+
             headers = {"Authorization": f"bearer {token}", "User-Agent": user_agent}
             posts = []
             for sub in self.subreddits:
@@ -103,14 +107,14 @@ class RedditConnector(BaseConnector):
             if created_utc
             else datetime.now(timezone.utc)
         )
-        
+
         engagement = {
             "likes": raw_item.get("score") or 0,
             "shares": 0,
             "comments": raw_item.get("num_comments") or 0,
-            "views": 0
+            "views": 0,
         }
-        
+
         return {
             "text": f"{raw_item.get('title', '')}\n{raw_item.get('selftext', '')}".strip(),
             "platform": self.platform,
@@ -122,7 +126,7 @@ class RedditConnector(BaseConnector):
             "metadata": {
                 "id": raw_item.get("id"),
                 "subreddit": raw_item.get("subreddit"),
-                "upvote_ratio": raw_item.get("upvote_ratio")
+                "upvote_ratio": raw_item.get("upvote_ratio"),
             },
-            "created_at": created_at
+            "created_at": created_at,
         }

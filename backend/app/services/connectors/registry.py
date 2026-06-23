@@ -1,17 +1,20 @@
 from typing import Dict, Type, List
 from app.services.connectors.base import BaseConnector
 
+
 class ConnectorRegistry:
     """Registry pattern to track, self-register, and discover connectors."""
-    
+
     _registry: Dict[str, Type[BaseConnector]] = {}
 
     @classmethod
     def register(cls, name: str):
         """Decorator to register a connector class by name."""
+
         def decorator(subclass: Type[BaseConnector]):
             cls._registry[name] = subclass
             return subclass
+
         return decorator
 
     @classmethod
@@ -33,10 +36,12 @@ class ConnectorRegistry:
                 instances.append(connector_cls())
             except Exception as e:
                 import logging
+
                 logging.getLogger("foresight.connectors").error(
                     f"Failed to instantiate connector {name}: {e}"
                 )
         return instances
+
 
 # Singleton registry helper
 register_connector = ConnectorRegistry.register

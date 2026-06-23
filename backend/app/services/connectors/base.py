@@ -8,9 +8,12 @@ from app.models.database import PlatformType
 
 logger = logging.getLogger("foresight.connectors")
 
+
 class CircuitBreakerOpenException(Exception):
     """Raised when the circuit breaker is open and blocks API calls."""
+
     pass
+
 
 class BaseConnector(abc.ABC):
     """
@@ -18,24 +21,29 @@ class BaseConnector(abc.ABC):
     Provides standard retry with exponential backoff, circuit breaker,
     rate limit tracking, state cursor persistence, and structured logging.
     """
-    
+
     def __init__(self, platform: PlatformType) -> None:
         self.platform = platform
-        
+
         # Configure limits & intervals (subclasses can customize via env or constructor)
         self.polling_interval = self._get_env_float("POLLING_INTERVAL", 60.0)
-        self.rate_limit_budget = self._get_env_int("RATE_LIMIT_BUDGET", 100) # calls allowed per cycle
-        
+        self.rate_limit_budget = self._get_env_int(
+            "RATE_LIMIT_BUDGET", 100
+        )  # calls allowed per cycle
+
         # Circuit Breaker state
         self.failure_threshold = self._get_env_int("FAILURE_THRESHOLD", 5)
-        self.recovery_timeout = self._get_env_float("RECOVERY_TIMEOUT", 300.0) # cooldown in seconds
-        
+        self.recovery_timeout = self._get_env_float(
+            "RECOVERY_TIMEOUT", 300.0
+        )  # cooldown in seconds
+
         self.failure_count = 0
         self.circuit_open_until = 0.0
-        self.state_cursor: Optional[str] = None # holds 'since' timestamp, offset, or page id
-        
+        self.state_cursor: Optional[str] = None  # holds 'since' timestamp, offset, or page id
+
     def _get_env_float(self, key: str, default: float) -> float:
         import os
+
         val = os.getenv(f"{self.platform.name}_{key}") or os.getenv(f"CONNECTOR_{key}")
         if val:
             try:
@@ -46,6 +54,7 @@ class BaseConnector(abc.ABC):
 
     def _get_env_int(self, key: str, default: int) -> int:
         import os
+
         val = os.getenv(f"{self.platform.name}_{key}") or os.getenv(f"CONNECTOR_{key}")
         if val:
             try:
@@ -89,7 +98,9 @@ class BaseConnector(abc.ABC):
             )
         elif self.failure_count >= self.failure_threshold:
             # Half-open state reset
-            logger.info(f"Circuit breaker for platform {self.platform.value} transitioning to HALF-OPEN/CLOSED")
+            logger.info(
+                f"Circuit breaker for platform {self.platform.value} transitioning to HALF-OPEN/CLOSED"
+            )
             self.failure_count = 0
 
     async def execute_cycle(self, deduplicator: Any, publisher: Any) -> Dict[str, Any]:
@@ -109,7 +120,7 @@ class BaseConnector(abc.ABC):
             "duplicates": 0,
             "duration_ms": 0.0,
             "status": "success",
-            "error": None
+            "error": None,
         }
 
         try:
@@ -120,34 +131,38 @@ class BaseConnector(abc.ABC):
             return stats
 
         logger.info(f"Starting fetch cycle for platform: {self.platform.value}")
-        
+
         # Fetch raw data with retry backoff
         raw_items = []
         retries = 3
         backoff = 1.0
-        
+
         for attempt in range(retries):
             try:
                 raw_items = await self.fetch_raw_data()
-                self.failure_count = 0 # reset failures on success
+                self.failure_count = 0  # reset failures on success
                 break
             except Exception as e:
                 self.failure_count += 1
-                logger.warning(f"Fetch failure on {self.platform.value} (attempt {attempt + 1}/{retries}): {e}")
+                logger.warning(
+                    f"Fetch failure on {self.platform.value} (attempt {attempt + 1}/{retries}): {e}"
+                )
                 if self.failure_count >= self.failure_threshold:
                     self.circuit_open_until = time.time() + self.recovery_timeout
-                    logger.error(f"Circuit breaker OPENED for {self.platform.value} due to repeated failures.")
-                
+                    logger.error(
+                        f"Circuit breaker OPENED for {self.platform.value} due to repeated failures."
+                    )
+
                 if attempt == retries - 1:
                     stats["status"] = "failed"
                     stats["error"] = str(e)
                     return stats
-                
+
                 await asyncio.sleep(backoff)
                 backoff *= 2.0
 
         stats["fetched"] = len(raw_items)
-        
+
         # Process and ingest items
         for raw_item in raw_items:
             try:
@@ -161,11 +176,14 @@ class BaseConnector(abc.ABC):
                     # Publish normalized signal
                     await publisher.publish(normalized)
             except Exception as pe:
-                logger.error(f"Error normalizing/processing item for {self.platform.value}: {pe}", exc_info=True)
+                logger.error(
+                    f"Error normalizing/processing item for {self.platform.value}: {pe}",
+                    exc_info=True,
+                )
 
         duration = (time.time() - start_time) * 1000
         stats["duration_ms"] = duration
-        
+
         logger.info(
             f"Finished fetch cycle for {self.platform.value}. "
             f"Fetched: {stats['fetched']}, New: {stats['new']}, "

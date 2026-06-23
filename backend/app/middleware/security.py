@@ -46,6 +46,7 @@ def clear_failed_attempts(identifier: str) -> None:
 
 # ── Security Headers Middleware ───────────────────────────────────
 
+
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
     """Attach OWASP-recommended security headers to every response."""
 
@@ -56,9 +57,7 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers["X-XSS-Protection"] = "1; mode=block"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
-        response.headers["Strict-Transport-Security"] = (
-            "max-age=31536000; includeSubDomains"
-        )
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
         # Remove server banner
         if "server" in response.headers:
             del response.headers["server"]

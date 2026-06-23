@@ -8,9 +8,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.database import get_db
 from app.models.database import User
 from app.services.auth import (
-    LoginRequest, RegisterRequest, TokenResponse, UserResponse,
-    decode_token, create_token_pair, get_current_user,
-    login_user, register_user,
+    LoginRequest,
+    RegisterRequest,
+    TokenResponse,
+    UserResponse,
+    decode_token,
+    create_token_pair,
+    get_current_user,
+    login_user,
+    register_user,
 )
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
@@ -35,7 +41,9 @@ async def refresh_token(refresh_token: str):
     """Exchange refresh token for new token pair."""
     token_data = decode_token(refresh_token)
     if token_data.type != "refresh":
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Expected refresh token")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Expected refresh token"
+        )
     return create_token_pair(token_data.sub)
 
 
@@ -43,9 +51,13 @@ async def refresh_token(refresh_token: str):
 async def get_profile(user: User = Depends(get_current_user)):
     """Get authenticated user's profile."""
     return UserResponse(
-        id=str(user.id), email=user.email, username=user.username,
-        full_name=user.full_name, role=user.role.value,
-        is_active=user.is_active, is_verified=user.is_verified,
+        id=str(user.id),
+        email=user.email,
+        username=user.username,
+        full_name=user.full_name,
+        role=user.role.value,
+        is_active=user.is_active,
+        is_verified=user.is_verified,
         created_at=user.created_at.isoformat(),
     )
 
@@ -54,5 +66,6 @@ async def get_profile(user: User = Depends(get_current_user)):
 async def logout(user: User = Depends(get_current_user)):
     """Logout current user by clearing their session in Redis."""
     from app.cache.redis_cache import cache_delete
+
     await cache_delete(f"refresh_token:{user.id}")
     return {"message": "logged out successfully"}

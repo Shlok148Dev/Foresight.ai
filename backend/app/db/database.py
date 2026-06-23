@@ -30,9 +30,7 @@ logger = logging.getLogger("foresight.db")
 # Format: postgresql+asyncpg://postgres.[project-id]:[password]@[region].pooler.supabase.com:6543/postgres
 DATABASE_URL = os.environ.get("DATABASE_URL")
 if not DATABASE_URL:
-    raise RuntimeError(
-        "DATABASE_URL environment variable not set"
-    )
+    raise RuntimeError("DATABASE_URL environment variable not set")
 
 # Pool tuned for Supabase free tier (max 60 connections via pooler)
 # - pool_size=5: conservative for free tier
@@ -54,19 +52,18 @@ if DATABASE_URL.startswith("postgresql") or DATABASE_URL.startswith("postgres"):
 elif DATABASE_URL.startswith("sqlite"):
     engine_kwargs["connect_args"] = {"timeout": 30}
 
-engine = create_async_engine(
-    DATABASE_URL,
-    **engine_kwargs
-)
+engine = create_async_engine(DATABASE_URL, **engine_kwargs)
 
 if DATABASE_URL.startswith("sqlite"):
     from sqlalchemy import event
+
     @event.listens_for(engine.sync_engine, "connect")
     def set_sqlite_pragma(dbapi_connection, connection_record):
         cursor = dbapi_connection.cursor()
         cursor.execute("PRAGMA journal_mode=WAL")
         cursor.execute("PRAGMA synchronous=NORMAL")
         cursor.close()
+
 
 # Session factory
 async_session_factory = async_sessionmaker(
@@ -101,6 +98,7 @@ def get_supabase():
         if url and key:
             try:
                 from supabase import create_client, Client
+
                 _supabase_client = create_client(url, key)
                 logger.info("Supabase client initialized successfully")
             except ImportError:
@@ -118,12 +116,15 @@ def get_supabase():
 
 # ── Base Model ───────────────────────────────────────────────────
 
+
 class Base(DeclarativeBase):
     """Base class for all SQLAlchemy ORM models."""
+
     pass
 
 
 # ── Dependency Injection ─────────────────────────────────────────
+
 
 async def get_db() -> AsyncGenerator[AsyncSession, None]:
     """
@@ -147,6 +148,7 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
 
 
 # ── Lifecycle ────────────────────────────────────────────────────
+
 
 async def init_db() -> None:
     """

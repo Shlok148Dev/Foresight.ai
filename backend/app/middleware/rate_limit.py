@@ -22,18 +22,28 @@ logger = logging.getLogger("foresight.ratelimit")
 # ── Configuration ────────────────────────────────────────────────
 
 RATE_LIMITS = {
-    "free": int(os.getenv("RATE_LIMIT_FREE", "100")),          # requests per minute
+    "free": int(os.getenv("RATE_LIMIT_FREE", "100")),  # requests per minute
     "pro": int(os.getenv("RATE_LIMIT_PRO", "500")),
     "team": int(os.getenv("RATE_LIMIT_TEAM", "1000")),
     "enterprise": int(os.getenv("RATE_LIMIT_ENTERPRISE", "5000")),
     "admin": int(os.getenv("RATE_LIMIT_ADMIN", "10000")),
-    "anonymous": int(os.getenv("RATE_LIMIT_ANON", "30")),      # anonymous/unauthenticated
+    "anonymous": int(os.getenv("RATE_LIMIT_ANON", "30")),  # anonymous/unauthenticated
 }
 
 WINDOW_SECONDS = 60  # 1 minute window
 
 # Paths exempt from rate limiting
-EXEMPT_PATHS = {"/health", "/api/health", "/health/detailed", "/api/health/detailed", "/docs", "/redoc", "/openapi.json", "/metrics", "/"}
+EXEMPT_PATHS = {
+    "/health",
+    "/api/health",
+    "/health/detailed",
+    "/api/health/detailed",
+    "/docs",
+    "/redoc",
+    "/openapi.json",
+    "/metrics",
+    "/",
+}
 
 
 class RateLimitMiddleware(BaseHTTPMiddleware):
@@ -108,9 +118,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
 
         return f"ip:{client_ip}", RATE_LIMITS["anonymous"]
 
-    async def _check_limit(
-        self, identifier: str, limit: int
-    ) -> tuple[bool, int, int]:
+    async def _check_limit(self, identifier: str, limit: int) -> tuple[bool, int, int]:
         """
         Check if request is within rate limit.
         Returns (allowed, remaining, seconds_until_reset).
@@ -126,9 +134,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         # Fallback: in-memory
         return self._check_local(identifier, limit)
 
-    async def _check_redis(
-        self, identifier: str, limit: int
-    ) -> tuple[bool, int, int]:
+    async def _check_redis(self, identifier: str, limit: int) -> tuple[bool, int, int]:
         """Rate limit check using Redis sliding window."""
         from app.cache.redis_cache import get_redis
 
@@ -158,9 +164,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
 
         return request_count <= limit, remaining, reset
 
-    def _check_local(
-        self, identifier: str, limit: int
-    ) -> tuple[bool, int, int]:
+    def _check_local(self, identifier: str, limit: int) -> tuple[bool, int, int]:
         """Fallback in-memory rate limit check (simple counter)."""
         now = time.time()
 

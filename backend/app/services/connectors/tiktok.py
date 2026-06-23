@@ -9,16 +9,18 @@ from app.services.connectors.registry import register_connector
 
 logger = logging.getLogger("foresight.connectors.tiktok")
 
+
 @register_connector("tiktok")
 class TikTokConnector(BaseConnector):
     """
     TikTok API Connector.
-    
+
     API LIMITATION NOTE:
-    - Official TikTok API access is heavily gated. The Research API (v2) is only granted to 
+    - Official TikTok API access is heavily gated. The Research API (v2) is only granted to
       academic researchers, and standard Developer API requires registered business accounts.
     - If TIKTOK_CLIENT_KEY and TIKTOK_CLIENT_SECRET are not set, it skips real fetches.
     """
+
     def __init__(self) -> None:
         super().__init__(PlatformType.TIKTOK)
         self.client_key = os.getenv("TIKTOK_CLIENT_KEY")
@@ -26,23 +28,29 @@ class TikTokConnector(BaseConnector):
 
     async def fetch_raw_data(self) -> List[Dict[str, Any]]:
         if not self.client_key or not self.client_secret:
-            logger.warning("TikTok API: TIKTOK_CLIENT_KEY or TIKTOK_CLIENT_SECRET is missing. Skipping real fetch.")
+            logger.warning(
+                "TikTok API: TIKTOK_CLIENT_KEY or TIKTOK_CLIENT_SECRET is missing. Skipping real fetch."
+            )
             return []
-            
+
         # Official Research API fetch stub / outline
         url = "https://open.tiktokapis.com/v2/research/video/query/"
         headers = {
             "Authorization": f"Bearer {os.getenv('TIKTOK_ACCESS_TOKEN')}",
-            "Content-Type": "application/json"
+            "Content-Type": "application/json",
         }
         # Get videos using popular hashtags or search terms
         payload = {
             "query": {
                 "and": [
-                    {"field_name": "hashtag_name", "operation": "EQ", "field_values": ["technology", "ai"]}
+                    {
+                        "field_name": "hashtag_name",
+                        "operation": "EQ",
+                        "field_values": ["technology", "ai"],
+                    }
                 ]
             },
-            "max_results": 10
+            "max_results": 10,
         }
         try:
             async with httpx.AsyncClient(timeout=10.0) as client:
@@ -61,7 +69,7 @@ class TikTokConnector(BaseConnector):
             if created_at_i
             else datetime.now(timezone.utc)
         )
-        
+
         return {
             "text": raw_item.get("video_description", ""),
             "platform": self.platform,
@@ -73,11 +81,8 @@ class TikTokConnector(BaseConnector):
                 "likes": raw_item.get("like_count") or 0,
                 "shares": raw_item.get("share_count") or 0,
                 "comments": raw_item.get("comment_count") or 0,
-                "views": raw_item.get("view_count") or 0
+                "views": raw_item.get("view_count") or 0,
             },
-            "metadata": {
-                "video_id": raw_item.get("id"),
-                "duration": raw_item.get("duration")
-            },
-            "created_at": created_at
+            "metadata": {"video_id": raw_item.get("id"), "duration": raw_item.get("duration")},
+            "created_at": created_at,
         }

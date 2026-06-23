@@ -56,8 +56,8 @@ async def clear_db():
 
 
 @pytest.mark.skipif(
-    os.getenv("CI") == "true" and os.getenv("RUN_BENCHMARKS") != "true",
-    reason="Skip resource-heavy Ray benchmark on CI to avoid locks",
+    os.getenv("RUN_BENCHMARKS") != "true",
+    reason="Skip resource-heavy Ray benchmark unless RUN_BENCHMARKS is set",
 )
 @pytest.mark.asyncio
 async def test_ray_benchmark():

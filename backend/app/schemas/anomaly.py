@@ -3,6 +3,7 @@ from pydantic.types import UUID4
 from datetime import datetime
 from typing import Optional, Dict, Any
 
+
 class AnomalyBase(BaseModel):
     anomaly_type: str = Field(..., pattern="^(spike|plateau|decline|sudden_emergence)$")
     magnitude: float
@@ -14,8 +15,10 @@ class AnomalyBase(BaseModel):
     class Config:
         populate_by_name = True
 
+
 class AnomalyCreate(AnomalyBase):
     trend_id: UUID4
+
 
 class AnomalyResponse(AnomalyBase):
     id: UUID4

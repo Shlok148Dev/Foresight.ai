@@ -16,6 +16,7 @@ from app.services.embeddings import embedding_service, faiss_index_service
 
 logger = logging.getLogger("foresight.kafka_consumer")
 
+
 class BaseConsumer(ABC):
     def __init__(self, topic: str) -> None:
         self.topic = topic
@@ -36,14 +37,16 @@ class BaseConsumer(ABC):
                 bootstrap_servers=self.bootstrap_servers,
                 group_id=f"foresight-{self.topic}-group",
                 auto_offset_reset="earliest",
-                enable_auto_commit=False # Manual commits for backpressure & reliability
+                enable_auto_commit=False,  # Manual commits for backpressure & reliability
             )
             await self._consumer.start()
             self._running = True
             self._task = asyncio.create_task(self._run_loop())
             logger.info(f"Kafka consumer for topic {self.topic} started successfully.")
         except Exception as e:
-            logger.warning(f"Failed to start Kafka consumer for {self.topic} (graceful degradation): {e}")
+            logger.warning(
+                f"Failed to start Kafka consumer for {self.topic} (graceful degradation): {e}"
+            )
             self._consumer = None
 
     async def stop(self) -> None:
@@ -99,7 +102,7 @@ class SignalConsumer(BaseConsumer):
     async def process_message(self, message: Any) -> None:
         start_time = time.time()
         logger.info(f"SignalConsumer: Processing message: {message}")
-        
+
         # 1. Validation
         if not isinstance(message, dict):
             await self._handle_dlq(None, message, "Payload is not a valid JSON object.")
@@ -110,7 +113,11 @@ class SignalConsumer(BaseConsumer):
         platform = message.get("platform")
 
         if not signal_id or not text or not platform:
-            await self._handle_dlq(signal_id, message, f"Missing required fields. signal_id: {signal_id}, text: {text is not None}, platform: {platform}")
+            await self._handle_dlq(
+                signal_id,
+                message,
+                f"Missing required fields. signal_id: {signal_id}, text: {text is not None}, platform: {platform}",
+            )
             return
 
         # 2. Main processing pipeline
@@ -121,7 +128,9 @@ class SignalConsumer(BaseConsumer):
                 signal = res.scalar_one_or_none()
 
                 if not signal:
-                    await self._handle_dlq(signal_id, message, f"Signal with ID {signal_id} not found in database.")
+                    await self._handle_dlq(
+                        signal_id, message, f"Signal with ID {signal_id} not found in database."
+                    )
                     return
 
                 # NLP enrichment
@@ -148,7 +157,11 @@ class SignalConsumer(BaseConsumer):
                 signal_dict = {
                     "id": str(signal.id),
                     "text": signal.text,
-                    "platform": signal.platform.value if hasattr(signal.platform, "value") else str(signal.platform),
+                    "platform": (
+                        signal.platform.value
+                        if hasattr(signal.platform, "value")
+                        else str(signal.platform)
+                    ),
                     "author": signal.author,
                     "created_at": signal.created_at.isoformat() if signal.created_at else None,
                 }
@@ -176,7 +189,7 @@ class SignalConsumer(BaseConsumer):
                 failed = FailedSignal(
                     signal_id=str(signal_id) if signal_id else None,
                     raw_message=raw_msg,
-                    error_message=error_msg
+                    error_message=error_msg,
                 )
                 session.add(failed)
                 await session.commit()
@@ -189,6 +202,7 @@ class TrendConsumer(BaseConsumer):
     Kafka consumer for detected-trends topic.
     Broadcasts trend updates over WebSocket connection manager.
     """
+
     def __init__(self) -> None:
         super().__init__("detected-trends")
 
@@ -196,11 +210,9 @@ class TrendConsumer(BaseConsumer):
         logger.info(f"TrendConsumer: Received trend update: {message}")
         try:
             from app.api.websocket import manager
+
             # Broadcast trend_update event to websocket clients
-            await manager.broadcast({
-                "type": "trend_update",
-                "data": message
-            })
+            await manager.broadcast({"type": "trend_update", "data": message})
         except Exception as e:
             logger.error(f"TrendConsumer: Failed to broadcast trend update: {e}")
 
@@ -210,6 +222,7 @@ class ForecastConsumer(BaseConsumer):
     Kafka consumer for trend-forecasts topic.
     Broadcasts forecast updates over WebSocket connection manager.
     """
+
     def __init__(self) -> None:
         super().__init__("trend-forecasts")
 
@@ -217,12 +230,8 @@ class ForecastConsumer(BaseConsumer):
         logger.info(f"ForecastConsumer: Received forecast update: {message}")
         try:
             from app.api.websocket import manager
+
             # Broadcast forecast_update event to websocket clients
-            await manager.broadcast({
-                "type": "forecast_update",
-                "data": message
-            })
+            await manager.broadcast({"type": "forecast_update", "data": message})
         except Exception as e:
             logger.error(f"ForecastConsumer: Failed to broadcast forecast update: {e}")
-
-

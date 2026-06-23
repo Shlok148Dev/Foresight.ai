@@ -9,9 +9,11 @@ import os
 
 try:
     from elasticsearch import Elasticsearch
+
     HAS_ES = True
 except ImportError:
     HAS_ES = False
+
 
 class SearchService:
     def __init__(self):
@@ -25,7 +27,7 @@ class SearchService:
         """Index signal in Elasticsearch."""
         if not self.es:
             return
-            
+
         try:
             self.es.index(
                 index="signals",
@@ -36,8 +38,8 @@ class SearchService:
                     "keywords": signal.get("keywords", []),
                     "sentiment": signal.get("sentiment", "neutral"),
                     "category": signal.get("category", "general"),
-                    "timestamp": signal.get("timestamp")
-                }
+                    "timestamp": signal.get("timestamp"),
+                },
             )
         except Exception as e:
             print(f"Failed to index in ES: {e}")
@@ -48,30 +50,24 @@ class SearchService:
             return []
 
         search_body = {
-            "query": {
-                "multi_match": {
-                    "query": query,
-                    "fields": ["text", "entities", "keywords"]
-                }
-            }
+            "query": {"multi_match": {"query": query, "fields": ["text", "entities", "keywords"]}}
         }
-        
+
         if filters:
             search_body["query"] = {
                 "bool": {
                     "must": search_body["query"],
-                    "filter": [
-                        {"term": {k: v}} for k, v in filters.items() if v
-                    ]
+                    "filter": [{"term": {k: v}} for k, v in filters.items() if v],
                 }
             }
-            
+
         try:
             results = self.es.search(index="signals", body=search_body)
             return [hit["_source"] for hit in results.get("hits", {}).get("hits", [])]
         except Exception as e:
             print(f"ES search failed: {e}")
             return []
+
 
 # Singleton instance
 search_service = SearchService()

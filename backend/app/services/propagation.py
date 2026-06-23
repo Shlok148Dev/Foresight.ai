@@ -18,7 +18,6 @@ import ray
 logger = logging.getLogger("foresight.propagation")
 
 
-
 def get_community_id(sig: Any) -> tuple[str, str]:
     """Helper to extract community ID and platform name from signal metadata."""
     platform = sig.platform.value if hasattr(sig.platform, "value") else str(sig.platform)
@@ -300,24 +299,32 @@ async def run_propagation_pipeline(trend_id: str) -> dict[str, Any]:
 
         # 1. Construction
         graph_data = build_propagation_graph(signals)
-        
+
         # 2. GraphSAGE + Dijkstra
         ray_initialized = init_ray()
         if ray_initialized:
-            logger.info(f"Propagation: Running GraphSAGE influence analysis on Ray cluster for trend {trend_id}")
+            logger.info(
+                f"Propagation: Running GraphSAGE influence analysis on Ray cluster for trend {trend_id}"
+            )
             try:
                 ref = ray_analyze_influence_and_critical_path.remote(graph_data)
                 ready_refs, remaining_refs = ray.wait([ref], timeout=15.0)
                 if ready_refs:
                     graph_data = ray.get(ref)
                 else:
-                    logger.warning("Propagation: GraphSAGE task timed out on Ray. Falling back to in-process execution.")
+                    logger.warning(
+                        "Propagation: GraphSAGE task timed out on Ray. Falling back to in-process execution."
+                    )
                     graph_data = analyze_influence_and_critical_path(graph_data)
             except Exception as e:
-                logger.warning(f"Propagation: GraphSAGE on Ray failed: {e}. Falling back to in-process execution.")
+                logger.warning(
+                    f"Propagation: GraphSAGE on Ray failed: {e}. Falling back to in-process execution."
+                )
                 graph_data = analyze_influence_and_critical_path(graph_data)
         else:
-            logger.info(f"Propagation: Ray not available. Running GraphSAGE in-process for trend {trend_id}")
+            logger.info(
+                f"Propagation: Ray not available. Running GraphSAGE in-process for trend {trend_id}"
+            )
             graph_data = analyze_influence_and_critical_path(graph_data)
 
         # 3. Save
@@ -328,8 +335,8 @@ async def run_propagation_pipeline(trend_id: str) -> dict[str, Any]:
 
 # ── Ray Remote Task Definitions ───────────────────────────────────
 
+
 @ray.remote
 def ray_analyze_influence_and_critical_path(graph_data: dict[str, Any]) -> dict[str, Any]:
     """Ray remote task to execute GraphSAGE and Dijkstra path analysis."""
     return analyze_influence_and_critical_path(graph_data)
-

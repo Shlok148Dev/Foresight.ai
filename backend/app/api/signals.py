@@ -16,8 +16,11 @@ from app.db.database import get_db
 from app.models.database import Signal, PlatformType, User
 from app.services.auth import get_current_user
 from app.cache.redis_cache import (
-    cache_get, cache_set, cache_delete_pattern,
-    signal_list_key, signal_detail_key,
+    cache_get,
+    cache_set,
+    cache_delete_pattern,
+    signal_list_key,
+    signal_detail_key,
 )
 
 logger = logging.getLogger("foresight.signals")
@@ -25,6 +28,7 @@ router = APIRouter(prefix="/signals", tags=["signals"])
 
 
 # ── Schemas ──────────────────────────────────────────────────────
+
 
 class SignalCreate(BaseModel):
     text: str = Field(min_length=10, max_length=2000)
@@ -59,6 +63,7 @@ class SignalListResponse(BaseModel):
 
 class BatchSignalCreate(BaseModel):
     """Batch signal ingestion — up to 100 signals at once."""
+
     signals: list[SignalCreate] = Field(max_length=100)
 
 
@@ -69,6 +74,7 @@ class BatchSignalResponse(BaseModel):
 
 
 # ── Helpers ──────────────────────────────────────────────────────
+
 
 def _signal_to_out(s: Signal) -> SignalOut:
     return SignalOut(
@@ -83,6 +89,7 @@ def _signal_to_out(s: Signal) -> SignalOut:
 
 
 # ── Endpoints ────────────────────────────────────────────────────
+
 
 @router.post("/ingest", response_model=SignalOut, status_code=201)
 async def ingest_signal(
@@ -112,12 +119,16 @@ async def ingest_signal(
 
     # Publish to Kafka (non-blocking, graceful degradation handled internally)
     from app.services.kafka_producer import kafka_producer
-    await kafka_producer.publish("raw-signals", {
-        "signal_id": str(signal.id),
-        "text": signal.text,
-        "platform": signal.platform.value,
-        "timestamp": datetime.utcnow().isoformat()
-    })
+
+    await kafka_producer.publish(
+        "raw-signals",
+        {
+            "signal_id": str(signal.id),
+            "text": signal.text,
+            "platform": signal.platform.value,
+            "timestamp": datetime.utcnow().isoformat(),
+        },
+    )
 
     # Queue for real-time NLP matching
     background_tasks.add_task(_process_signal_async, str(signal.id))
@@ -187,7 +198,8 @@ async def list_signals(
     # Check cache
     cache_key = signal_list_key(
         platform=platform.value if platform else None,
-        limit=limit, offset=offset,
+        limit=limit,
+        offset=offset,
     )
     cached = await cache_get(cache_key)
     if cached:
@@ -204,14 +216,14 @@ async def list_signals(
     total_result = await db.execute(count_query)
     total = total_result.scalar() or 0
 
-    result = await db.execute(
-        query.order_by(Signal.created_at.desc()).limit(limit).offset(offset)
-    )
+    result = await db.execute(query.order_by(Signal.created_at.desc()).limit(limit).offset(offset))
     signals = result.scalars().all()
 
     response = SignalListResponse(
         signals=[_signal_to_out(s) for s in signals],
-        total=total, limit=limit, offset=offset,
+        total=total,
+        limit=limit,
+        offset=offset,
     )
 
     # Cache for 5 minutes
@@ -251,6 +263,7 @@ async def get_signal(
 
 # ── Background Tasks ─────────────────────────────────────────────
 
+
 async def _process_signal_async(signal_id: str):
     """Background: process single signal through NLP pipeline."""
     try:
@@ -267,7 +280,7 @@ async def _process_signal_async(signal_id: str):
             # Load signal
             res = await session.execute(select(Signal).where(Signal.id == UUID(signal_id)))
             signal = res.scalar_one_or_none()
-            
+
             if signal:
                 # 1. NLP Processing
                 nlp_result = nlp_processor.process_signal(signal.text, signal.platform.value)
@@ -275,17 +288,19 @@ async def _process_signal_async(signal_id: str):
                     # 2. ES Indexing
                     nlp_result["id"] = str(signal.id)
                     search_service.index_signal(nlp_result)
-                    
+
                     # 3. Broadcast real-time signal
-                    await manager.broadcast({
-                        "type": "new_signal", 
-                        "data": {
-                            "id": str(signal.id), 
-                            "text": signal.text, 
-                            "platform": signal.platform.value, 
-                            "category": nlp_result["category"]
+                    await manager.broadcast(
+                        {
+                            "type": "new_signal",
+                            "data": {
+                                "id": str(signal.id),
+                                "text": signal.text,
+                                "platform": signal.platform.value,
+                                "category": nlp_result["category"],
+                            },
                         }
-                    })
+                    )
 
             # 4. Standard detection clustering pipeline
             result = await process_single_signal(signal_id, session)
@@ -293,6 +308,7 @@ async def _process_signal_async(signal_id: str):
             if result:
                 logger.info(f"Signal {signal_id} matched to detection '{result.topic}'")
                 from app.cache.redis_cache import cache_delete_pattern
+
                 await cache_delete_pattern("detections:*")
     except Exception as e:
         logger.error(f"Error processing signal {signal_id}: {e}")
@@ -311,7 +327,9 @@ async def _process_batch_signals(signal_ids: list[str]):
 
             # If batch is large enough, run full pipeline
             if len(signal_ids) >= 5:
-                logger.info(f"Batch large enough ({len(signal_ids)}), running full detection pipeline")
+                logger.info(
+                    f"Batch large enough ({len(signal_ids)}), running full detection pipeline"
+                )
                 await run_detection_pipeline(session, window_hours=24)
 
             await session.commit()

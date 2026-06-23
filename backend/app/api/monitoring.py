@@ -63,6 +63,7 @@ DETECTIONS_CREATED = Counter(
 
 # ── Middleware ───────────────────────────────────────────────────
 
+
 async def metrics_middleware(request: Request, call_next):
     """Track request count, latency, and active connections."""
     ACTIVE_REQUESTS.inc()
@@ -86,6 +87,7 @@ async def metrics_middleware(request: Request, call_next):
 
 
 # ── Endpoints ────────────────────────────────────────────────────
+
 
 @router.get("/metrics")
 async def prometheus_metrics():

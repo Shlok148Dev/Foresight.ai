@@ -49,3 +49,9 @@ playwright-report/
 # ── Misc ──
 *.bak
 *.tmp
+
+# ── Project Specific ──
+lightning_logs/
+backend/lightning_logs/
+*.db-shm
+*.db-wal

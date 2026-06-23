@@ -12,12 +12,14 @@ import json
 try:
     from langchain.prompts import PromptTemplate
     from langchain.chains import LLMChain
+
     # Fallback to standard HTTP requests if Groq wrapper isn't installed perfectly
     HAS_LANGCHAIN = True
 except ImportError:
     HAS_LANGCHAIN = False
 
 import httpx
+
 
 class TrendAnalyzer:
     def __init__(self):
@@ -48,15 +50,12 @@ class TrendAnalyzer:
         }}
         """
 
-        headers = {
-            "Authorization": f"Bearer {self.api_key}",
-            "Content-Type": "application/json"
-        }
+        headers = {"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"}
 
         payload = {
             "model": self.model,
             "messages": [{"role": "user", "content": prompt}],
-            "response_format": {"type": "json_object"}
+            "response_format": {"type": "json_object"},
         }
 
         try:
@@ -73,12 +72,17 @@ class TrendAnalyzer:
     def _mock_result(self, signal: Dict) -> Dict:
         """Mock LLM result for testing/fallback."""
         return {
-            "trend_name": signal.get("entities", ["Unknown"])[0] if signal.get("entities") else "Emerging Tech",
+            "trend_name": (
+                signal.get("entities", ["Unknown"])[0]
+                if signal.get("entities")
+                else "Emerging Tech"
+            ),
             "confidence": 75,
             "stage": "emerging",
             "velocity": "moderate",
-            "forecast": "Expected to grow steadily over the next 2 weeks."
+            "forecast": "Expected to grow steadily over the next 2 weeks.",
         }
+
 
 # Singleton instance
 trend_analyzer = TrendAnalyzer()

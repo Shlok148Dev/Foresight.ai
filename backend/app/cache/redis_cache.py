@@ -28,7 +28,7 @@ DEFAULT_TTL = int(os.getenv("REDIS_CACHE_TTL", "300"))  # 5 minutes
 
 _redis_client = None
 _redis_failed_at: float = 0.0  # timestamp of last connection failure
-_REDIS_RETRY_INTERVAL = 60.0   # seconds before retrying after failure
+_REDIS_RETRY_INTERVAL = 60.0  # seconds before retrying after failure
 
 
 async def get_redis():
@@ -45,11 +45,13 @@ async def get_redis():
 
     # Skip retry if we recently failed
     import time
+
     if _redis_failed_at and (time.monotonic() - _redis_failed_at) < _REDIS_RETRY_INTERVAL:
         return None
 
     try:
         import redis.asyncio as aioredis
+
         _redis_client = aioredis.from_url(
             REDIS_URL,
             encoding="utf-8",
@@ -81,6 +83,7 @@ async def close_redis():
 
 
 # ── Cache Operations ─────────────────────────────────────────────
+
 
 async def cache_get(key: str) -> Optional[Any]:
     """
@@ -163,6 +166,7 @@ async def cache_delete_pattern(pattern: str) -> int:
 
 # ── Cache Key Builders ───────────────────────────────────────────
 
+
 def signal_list_key(
     platform: Optional[str] = None,
     limit: int = 50,
@@ -203,6 +207,7 @@ def user_session_key(user_id: str) -> str:
 
 
 # ── Cache-Aside Helper ───────────────────────────────────────────
+
 
 async def cache_aside(
     key: str,

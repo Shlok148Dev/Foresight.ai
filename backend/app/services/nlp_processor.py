@@ -17,6 +17,7 @@ try:
     nlp = spacy.load("en_core_web_sm")
 except OSError:
     import spacy.cli
+
     spacy.cli.download("en_core_web_sm")
     nlp = spacy.load("en_core_web_sm")
 
@@ -60,7 +61,7 @@ class SignalProcessor:
             "category": category,
             "hash": signal_hash,
             "platform": platform,
-            "timestamp": datetime.utcnow()
+            "timestamp": datetime.utcnow(),
         }
 
     def _normalize_text(self, text: str) -> str:
@@ -79,13 +80,37 @@ class SignalProcessor:
 
     def _classify_sentiment(self, text: str) -> str:
         """Classify sentiment using a simple dictionary approach (positive, negative, neutral)."""
-        positive_words = {"amazing", "good", "great", "excellent", "awesome", "love", "wonderful", "breakthrough", "success", "profit", "bullish"}
-        negative_words = {"bad", "terrible", "awful", "hate", "worst", "fail", "failure", "loss", "bearish", "crash", "horrible"}
-        
+        positive_words = {
+            "amazing",
+            "good",
+            "great",
+            "excellent",
+            "awesome",
+            "love",
+            "wonderful",
+            "breakthrough",
+            "success",
+            "profit",
+            "bullish",
+        }
+        negative_words = {
+            "bad",
+            "terrible",
+            "awful",
+            "hate",
+            "worst",
+            "fail",
+            "failure",
+            "loss",
+            "bearish",
+            "crash",
+            "horrible",
+        }
+
         words = text.lower().split()
         pos_count = sum(1 for w in words if w in positive_words)
         neg_count = sum(1 for w in words if w in negative_words)
-        
+
         if pos_count > neg_count:
             return "positive"
         elif neg_count > pos_count:
@@ -96,11 +121,20 @@ class SignalProcessor:
     def _classify_category(self, keywords: List[str], entities: List[str]) -> str:
         """Classify signal category based on predefined terms."""
         categories = {
-            "tech": ["ai", "software", "tech", "app", "startup", "developer", "code", "engineering"],
+            "tech": [
+                "ai",
+                "software",
+                "tech",
+                "app",
+                "startup",
+                "developer",
+                "code",
+                "engineering",
+            ],
             "finance": ["stock", "crypto", "bitcoin", "trading", "economy", "market"],
             "entertainment": ["movie", "music", "celebrity", "actor", "game", "film"],
             "politics": ["election", "government", "president", "congress", "policy"],
-            "sports": ["game", "player", "team", "championship", "football", "basketball"]
+            "sports": ["game", "player", "team", "championship", "football", "basketball"],
         }
 
         all_words = [w.lower() for w in keywords + entities]
@@ -119,22 +153,22 @@ class SignalProcessor:
                 return True
 
         self.processed_signals[signal_hash] = now
-        
+
         # Periodically clean up old hashes to prevent memory leak
         if len(self.processed_signals) > 10000:
             self._cleanup_hashes()
-            
+
         return False
 
     def _cleanup_hashes(self):
         """Remove old hashes from memory."""
         now = datetime.utcnow()
         to_remove = [
-            h for h, ts in self.processed_signals.items() 
-            if now - ts > self.deduplication_window
+            h for h, ts in self.processed_signals.items() if now - ts > self.deduplication_window
         ]
         for h in to_remove:
             del self.processed_signals[h]
+
 
 # Singleton instance
 nlp_processor = SignalProcessor()

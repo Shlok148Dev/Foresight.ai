@@ -13,13 +13,17 @@ logger = logging.getLogger("foresight.embeddings")
 
 try:
     from sentence_transformers import SentenceTransformer
+
     HAS_ST = True
 except ImportError:
     HAS_ST = False
-    logger.warning("sentence-transformers not installed. Embedding generation will use hash-based fallback.")
+    logger.warning(
+        "sentence-transformers not installed. Embedding generation will use hash-based fallback."
+    )
 
 try:
     import faiss
+
     HAS_FAISS = True
 except ImportError:
     HAS_FAISS = False
@@ -32,7 +36,7 @@ class EmbeddingService:
         if HAS_ST:
             try:
                 # Load MiniLM model (384 dimensions)
-                self.model = SentenceTransformer('all-MiniLM-L6-v2')
+                self.model = SentenceTransformer("all-MiniLM-L6-v2")
                 logger.info("SentenceTransformer model 'all-MiniLM-L6-v2' loaded successfully.")
             except Exception as e:
                 logger.error(f"Failed to load SentenceTransformer model: {e}")
@@ -50,13 +54,16 @@ class EmbeddingService:
                     return embedding.tolist()
                 return [float(x) for x in embedding]
             except Exception as e:
-                logger.warning(f"Error during SentenceTransformer encoding: {e}. Falling back to hash-based embedding.")
+                logger.warning(
+                    f"Error during SentenceTransformer encoding: {e}. Falling back to hash-based embedding."
+                )
 
         # Fallback hash-based embeddings (deterministic, size 384)
         import hashlib
+
         hash_vals = []
         for i in range(384):
-            h = hashlib.sha256(f"{text}_{i}".encode('utf-8')).hexdigest()
+            h = hashlib.sha256(f"{text}_{i}".encode("utf-8")).hexdigest()
             val = (int(h[:8], 16) / 4294967295.0) * 2.0 - 1.0  # normalize to [-1.0, 1.0]
             hash_vals.append(val)
         return hash_vals
@@ -76,7 +83,7 @@ class EmbeddingService:
             query_emb = embedding
 
         results = faiss_index_service.search(query_emb, top_k)
-        
+
         similar_signals = []
         for idx, dist in results:
             if idx < len(faiss_index_service.signals):
@@ -85,7 +92,7 @@ class EmbeddingService:
                     sig_copy = dict(sig)
                     sig_copy["distance"] = dist
                     similar_signals.append(sig_copy)
-                    
+
         return similar_signals
 
 
@@ -139,6 +146,7 @@ class FAISSIndexService:
 
         # Fallback manual L2 distance search
         import math
+
         results = []
         for idx, emb in enumerate(self.embeddings):
             dist = math.sqrt(sum((x - y) ** 2 for x, y in zip(query_embedding, emb)))
@@ -172,20 +180,24 @@ class FAISSIndexService:
             async with async_session_factory() as session:
                 result = await session.execute(select(Signal))
                 signals = result.scalars().all()
-                
+
             embeddings = []
             signal_dicts = []
             for s in signals:
                 emb = embedding_service.generate_embedding(s.text)
                 embeddings.append(emb)
-                signal_dicts.append({
-                    "id": str(s.id),
-                    "text": s.text,
-                    "platform": s.platform.value if hasattr(s.platform, "value") else str(s.platform),
-                    "author": s.author,
-                    "created_at": s.created_at.isoformat() if s.created_at else None,
-                })
-                
+                signal_dicts.append(
+                    {
+                        "id": str(s.id),
+                        "text": s.text,
+                        "platform": (
+                            s.platform.value if hasattr(s.platform, "value") else str(s.platform)
+                        ),
+                        "author": s.author,
+                        "created_at": s.created_at.isoformat() if s.created_at else None,
+                    }
+                )
+
             if embeddings:
                 self.build_index(embeddings, signal_dicts)
                 logger.info(f"FAISS Index warmup complete. Indexed {len(embeddings)} signals.")
