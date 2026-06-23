@@ -4,24 +4,28 @@ Foresight Backend — FastAPI Application Entry Point
 Week 4: Added security headers middleware, WebSocket hub, version 0.3.0.
 """
 
+import json
+import logging
+import os
 from contextlib import asynccontextmanager
+from datetime import datetime
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import ORJSONResponse
-from datetime import datetime
-import logging, json, os
 
-from app.db.database import init_db, close_db
-from app.cache.redis_cache import close_redis
-from app.services.kafka_producer import kafka_producer
 from app.api.auth import router as auth_router
-from app.api.signals import router as signals_router
 from app.api.detections import router as detections_router
+from app.api.monitoring import metrics_middleware
+from app.api.monitoring import router as monitoring_router
 from app.api.search import router as search_router
-from app.api.monitoring import router as monitoring_router, metrics_middleware
+from app.api.signals import router as signals_router
 from app.api.websocket import router as ws_router
+from app.cache.redis_cache import close_redis
+from app.db.database import close_db, init_db
 from app.middleware.rate_limit import RateLimitMiddleware
 from app.middleware.security import SecurityHeadersMiddleware
+from app.services.kafka_producer import kafka_producer
 
 
 class JSONFormatter(logging.Formatter):
@@ -49,6 +53,26 @@ def setup_logging():
 logger = setup_logging()
 
 
+# Distributed Mode configuration helper
+DISTRIBUTED_MODE = os.getenv("DISTRIBUTED_MODE", "false").lower() in ("true", "1", "yes")
+
+if DISTRIBUTED_MODE:
+    RUN_SIGNAL_CONSUMER = os.getenv("RUN_SIGNAL_CONSUMER", "false").lower() in ("true", "1", "yes")
+    RUN_TREND_CONSUMER = os.getenv("RUN_TREND_CONSUMER", "false").lower() in ("true", "1", "yes")
+    RUN_FORECAST_CONSUMER = os.getenv("RUN_FORECAST_CONSUMER", "false").lower() in (
+        "true",
+        "1",
+        "yes",
+    )
+    RUN_INGESTION = os.getenv("RUN_INGESTION", "false").lower() in ("true", "1", "yes")
+else:
+    # Monolith mode runs all components by default
+    RUN_SIGNAL_CONSUMER = True
+    RUN_TREND_CONSUMER = True
+    RUN_FORECAST_CONSUMER = True
+    RUN_INGESTION = True
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("Foresight backend starting...")
@@ -65,55 +89,63 @@ async def lifespan(app: FastAPI):
 
     # Wire and start ingestion and consumer services
     from app.services.connectors.orchestrator import ingestion_orchestrator
-    from app.services.kafka_consumer import SignalConsumer, TrendConsumer, ForecastConsumer
+    from app.services.kafka_consumer import ForecastConsumer, SignalConsumer, TrendConsumer
 
     app.state.signal_consumer = SignalConsumer()
     app.state.trend_consumer = TrendConsumer()
     app.state.forecast_consumer = ForecastConsumer()
 
-    try:
-        await ingestion_orchestrator.start()
-    except Exception as e:
-        logger.error(f"Failed to start ingestion orchestrator: {e}")
+    if RUN_INGESTION:
+        try:
+            await ingestion_orchestrator.start()
+        except Exception as e:
+            logger.error(f"Failed to start ingestion orchestrator: {e}")
 
-    try:
-        await app.state.signal_consumer.start()
-    except Exception as e:
-        logger.error(f"Failed to start SignalConsumer: {e}")
+    if RUN_SIGNAL_CONSUMER:
+        try:
+            await app.state.signal_consumer.start()
+        except Exception as e:
+            logger.error(f"Failed to start SignalConsumer: {e}")
 
-    try:
-        await app.state.trend_consumer.start()
-    except Exception as e:
-        logger.error(f"Failed to start TrendConsumer: {e}")
+    if RUN_TREND_CONSUMER:
+        try:
+            await app.state.trend_consumer.start()
+        except Exception as e:
+            logger.error(f"Failed to start TrendConsumer: {e}")
 
-    try:
-        await app.state.forecast_consumer.start()
-    except Exception as e:
-        logger.error(f"Failed to start ForecastConsumer: {e}")
+    if RUN_FORECAST_CONSUMER:
+        try:
+            await app.state.forecast_consumer.start()
+        except Exception as e:
+            logger.error(f"Failed to start ForecastConsumer: {e}")
 
     yield
     logger.info("Foresight backend shutting down...")
 
     # Stop ingestion and consumer services
-    try:
-        await ingestion_orchestrator.stop()
-    except Exception as e:
-        logger.error(f"Failed to stop ingestion orchestrator: {e}")
+    if RUN_INGESTION:
+        try:
+            await ingestion_orchestrator.stop()
+        except Exception as e:
+            logger.error(f"Failed to stop ingestion orchestrator: {e}")
 
-    try:
-        await app.state.forecast_consumer.stop()
-    except Exception as e:
-        logger.error(f"Failed to stop ForecastConsumer: {e}")
+    if RUN_FORECAST_CONSUMER:
+        try:
+            await app.state.forecast_consumer.stop()
+        except Exception as e:
+            logger.error(f"Failed to stop ForecastConsumer: {e}")
 
-    try:
-        await app.state.trend_consumer.stop()
-    except Exception as e:
-        logger.error(f"Failed to stop TrendConsumer: {e}")
+    if RUN_TREND_CONSUMER:
+        try:
+            await app.state.trend_consumer.stop()
+        except Exception as e:
+            logger.error(f"Failed to stop TrendConsumer: {e}")
 
-    try:
-        await app.state.signal_consumer.stop()
-    except Exception as e:
-        logger.error(f"Failed to stop SignalConsumer: {e}")
+    if RUN_SIGNAL_CONSUMER:
+        try:
+            await app.state.signal_consumer.stop()
+        except Exception as e:
+            logger.error(f"Failed to stop SignalConsumer: {e}")
 
     await kafka_producer.stop()
     await close_redis()
