@@ -40,12 +40,112 @@ services:
       timeout: 10s
       retries: 5
 
-  # ── Backend (FastAPI) ──
-  backend:
+  # ── Ingestion Service ──
+  ingestion:
     build:
       context: ./backend
-      dockerfile: Dockerfile
-    container_name: foresight-backend
+      dockerfile: Dockerfile.ingestion
+    container_name: foresight-ingestion
+    ports:
+      - "8001:8001"
+    env_file:
+      - .env
+    environment:
+      - REDIS_URL=redis://redis:6379/0
+      - ELASTICSEARCH_URL=http://elasticsearch:9200
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:29092
+      - KAFKA_ENABLED=true
+      - APP_ENV=development
+      - DEBUG=true
+    volumes:
+      - ./backend:/app
+    depends_on:
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+
+  # ── Processing Service ──
+  processing:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.processing
+    container_name: foresight-processing
+    ports:
+      - "8002:8002"
+    env_file:
+      - .env
+    environment:
+      - REDIS_URL=redis://redis:6379/0
+      - ELASTICSEARCH_URL=http://elasticsearch:9200
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:29092
+      - KAFKA_ENABLED=true
+      - APP_ENV=development
+      - DEBUG=true
+    volumes:
+      - ./backend:/app
+    depends_on:
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+
+  # ── Forecasting Service ──
+  forecasting:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.forecasting
+    container_name: foresight-forecasting
+    ports:
+      - "8003:8003"
+    env_file:
+      - .env
+    environment:
+      - REDIS_URL=redis://redis:6379/0
+      - ELASTICSEARCH_URL=http://elasticsearch:9200
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:29092
+      - KAFKA_ENABLED=true
+      - APP_ENV=development
+      - DEBUG=true
+    volumes:
+      - ./backend:/app
+    depends_on:
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+
+  # ── Propagation Service ──
+  propagation:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.propagation
+    container_name: foresight-propagation
+    ports:
+      - "8004:8004"
+    env_file:
+      - .env
+    environment:
+      - REDIS_URL=redis://redis:6379/0
+      - ELASTICSEARCH_URL=http://elasticsearch:9200
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:29092
+      - KAFKA_ENABLED=true
+      - APP_ENV=development
+      - DEBUG=true
+    volumes:
+      - ./backend:/app
+    depends_on:
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+
+  # ── API Gateway ──
+  gateway:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.gateway
+    container_name: foresight-gateway
     ports:
       - "8000:8000"
     env_file:
@@ -64,7 +164,6 @@ services:
         condition: service_healthy
       kafka:
         condition: service_started
-    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 
   # ── Frontend (Next.js) ──
   frontend:
@@ -83,8 +182,9 @@ services:
       - ./frontend:/app
       - /app/node_modules
     depends_on:
-      - backend
+      - gateway
     command: npm run dev
+
 
   # ── Zookeeper ──
   zookeeper:
