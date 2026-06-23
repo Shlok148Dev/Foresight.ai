@@ -1,4 +1,5 @@
 #!/usr/bin/env python
+import torch
 import asyncio
 import os
 import sys
