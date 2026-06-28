@@ -7,7 +7,9 @@ Phase 2F: Multi-agent trend simulation and virality prediction.
 import os
 import logging
 import requests
+import time
 from typing import Dict, List
+from app.monitoring.prometheus_metrics import mirofish_queue_depth, mirofish_simulation_duration_seconds, mirofish_llm_calls_total
 
 logger = logging.getLogger("mirofish_integration")
 
@@ -81,6 +83,9 @@ class MiroFishSimulator:
         }
 
         # 3. Call the MiroFish standalone simulation HTTP service
+        mirofish_queue_depth.inc()
+        start_time = time.time()
+        res_data = None
         try:
             logger.info(f"Invoking MiroFish standalone simulation: {self.primary_url}")
             response = requests.post(self.primary_url, json=payload, timeout=120)
@@ -94,22 +99,31 @@ class MiroFishSimulator:
                 res_data = response.json()
             except Exception as fe:
                 logger.error(f"MiroFish fallback connection failed: {fe}")
-                # Mock result format as robust fallback
-                return {
-                    "success": False,
-                    "virality_coefficient": 0.15,
-                    "decay_probability": 0.8,
-                    "mainstream_eta_hours": 72.0,
-                    "timeline": [],
-                    "twitter_actions": [],
-                    "reddit_actions": []
-                }
+        finally:
+            mirofish_queue_depth.dec()
+            duration = time.time() - start_time
+            mirofish_simulation_duration_seconds.observe(duration)
+
+        if res_data is None:
+            # Mock result format as robust fallback
+            return {
+                "success": False,
+                "virality_coefficient": 0.15,
+                "decay_probability": 0.8,
+                "mainstream_eta_hours": 72.0,
+                "timeline": [],
+                "twitter_actions": [],
+                "reddit_actions": []
+            }
 
         # 4. Calculate metrics from simulation actions using actual simulation signal
         twitter_actions = res_data.get("twitter_actions", [])
         reddit_actions = res_data.get("reddit_actions", [])
         all_actions = [a for a in twitter_actions + reddit_actions if a.get("action_type")]
         total_actions = len(all_actions)
+        
+        # Record LLM API calls count
+        mirofish_llm_calls_total.inc(max(total_actions, 1))
         
         # 4.1. Participant Diversity (D): Unique agents active vs total configured agents
         active_agents = {a.get("agent_name") for a in all_actions if a.get("agent_name")}

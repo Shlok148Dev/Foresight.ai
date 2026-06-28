@@ -14,6 +14,13 @@ from prometheus_client import (
 )
 import time
 import psutil
+from app.monitoring.prometheus_metrics import (
+    ray_task_execution_seconds,
+    ray_task_fallback_total,
+    mirofish_queue_depth,
+    mirofish_simulation_duration_seconds,
+    mirofish_llm_calls_total,
+)
 
 router = APIRouter(tags=["monitoring"])
 

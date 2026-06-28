@@ -14,6 +14,8 @@ from app.db.database import async_session_factory
 from app.models.database import Propagation, Signal
 from app.services.ray_config import init_ray
 import ray
+import time
+from app.monitoring.prometheus_metrics import ray_task_execution_seconds, ray_task_fallback_total
 
 logger = logging.getLogger("foresight.propagation")
 
@@ -306,26 +308,36 @@ async def run_propagation_pipeline(trend_id: str) -> dict[str, Any]:
             logger.info(
                 f"Propagation: Running GraphSAGE influence analysis on Ray cluster for trend {trend_id}"
             )
+            start_time = time.time()
             try:
                 ref = ray_analyze_influence_and_critical_path.remote(graph_data)
                 ready_refs, remaining_refs = ray.wait([ref], timeout=15.0)
                 if ready_refs:
                     graph_data = ray.get(ref)
+                    ray_task_execution_seconds.labels(model_name="graphsage", execution_type="ray").observe(time.time() - start_time)
                 else:
                     logger.warning(
                         "Propagation: GraphSAGE task timed out on Ray. Falling back to in-process execution."
                     )
+                    ray_task_fallback_total.labels(model_name="graphsage").inc()
+                    fb_start = time.time()
                     graph_data = analyze_influence_and_critical_path(graph_data)
+                    ray_task_execution_seconds.labels(model_name="graphsage", execution_type="in_process").observe(time.time() - fb_start)
             except Exception as e:
                 logger.warning(
                     f"Propagation: GraphSAGE on Ray failed: {e}. Falling back to in-process execution."
                 )
+                ray_task_fallback_total.labels(model_name="graphsage").inc()
+                fb_start = time.time()
                 graph_data = analyze_influence_and_critical_path(graph_data)
+                ray_task_execution_seconds.labels(model_name="graphsage", execution_type="in_process").observe(time.time() - fb_start)
         else:
             logger.info(
                 f"Propagation: Ray not available. Running GraphSAGE in-process for trend {trend_id}"
             )
+            start_time = time.time()
             graph_data = analyze_influence_and_critical_path(graph_data)
+            ray_task_execution_seconds.labels(model_name="graphsage", execution_type="in_process").observe(time.time() - start_time)
 
         # 3. Save
         await save_propagation_graph(trend_id, graph_data, session)

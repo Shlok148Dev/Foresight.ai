@@ -14,6 +14,8 @@ from app.db.database import async_session_factory
 from app.models.database import Forecast, Signal, SpreadStage, Trend
 from app.services.kafka_producer import kafka_producer
 from app.services.ray_config import init_ray
+import time
+from app.monitoring.prometheus_metrics import ray_task_execution_seconds, ray_task_fallback_total
 
 logger = logging.getLogger("foresight.forecasting")
 
@@ -124,6 +126,9 @@ class ForecastingService:
                         f"Forecasting: ARIMA declined for trend {trend_id} (points={n_points} < 30)"
                     )
 
+                # Track Ray submission time
+                start_time = time.time()
+
                 # Wait with timeout
                 object_refs = list(tasks.keys())
                 timeout_sec = 15.0
@@ -136,17 +141,29 @@ class ForecastingService:
                     model_name = tasks[ref]
                     try:
                         res = ray.get(ref)
+                        duration = time.time() - start_time
                         if model_name == "neural-models":
                             active_models["lstm"] = res[0]
                             active_models["transformer"] = res[1]
+                            ray_task_execution_seconds.labels(model_name="lstm", execution_type="ray").observe(duration)
+                            ray_task_execution_seconds.labels(model_name="transformer", execution_type="ray").observe(duration)
                         else:
                             active_models[model_name] = res
+                            ray_task_execution_seconds.labels(model_name=model_name, execution_type="ray").observe(duration)
                     except Exception as e:
                         logger.warning(f"Forecasting: Model {model_name} failed on Ray: {e}")
+                        if model_name == "neural-models":
+                            ray_task_fallback_total.labels(model_name="lstm").inc()
+                            ray_task_fallback_total.labels(model_name="transformer").inc()
+                        else:
+                            ray_task_fallback_total.labels(model_name=model_name).inc()
+
                         if model_name == "prophet":
+                            fb_start = time.time()
                             active_models["prophet-fallback-linear"] = (
                                 self._linear_fallback_predict(df_counts)
                             )
+                            ray_task_execution_seconds.labels(model_name="prophet", execution_type="in_process").observe(time.time() - fb_start)
 
                 # Handle timeout remaining tasks
                 for ref in remaining_refs:
@@ -154,10 +171,18 @@ class ForecastingService:
                     logger.warning(
                         f"Forecasting: Model {model_name} timed out on Ray after {timeout_sec}s"
                     )
+                    if model_name == "neural-models":
+                        ray_task_fallback_total.labels(model_name="lstm").inc()
+                        ray_task_fallback_total.labels(model_name="transformer").inc()
+                    else:
+                        ray_task_fallback_total.labels(model_name=model_name).inc()
+
                     if model_name == "prophet":
+                        fb_start = time.time()
                         active_models["prophet-fallback-linear"] = self._linear_fallback_predict(
                             df_counts
                         )
+                        ray_task_execution_seconds.labels(model_name="prophet", execution_type="in_process").observe(time.time() - fb_start)
 
             else:
                 logger.info(
@@ -165,23 +190,29 @@ class ForecastingService:
                 )
                 # --- Model 1: Prophet (Always runs) ---
                 try:
+                    start_p = time.time()
                     active_models["prophet"] = await asyncio.to_thread(
                         self._fit_and_predict, df_counts
                     )
+                    ray_task_execution_seconds.labels(model_name="prophet", execution_type="in_process").observe(time.time() - start_p)
                 except Exception as e:
                     logger.warning(
                         f"Forecasting: Prophet failed for trend {trend_id}: {e}. Falling back to linear projection."
                     )
+                    start_l = time.time()
                     active_models["prophet-fallback-linear"] = self._linear_fallback_predict(
                         df_counts
                     )
+                    ray_task_execution_seconds.labels(model_name="prophet", execution_type="in_process").observe(time.time() - start_l)
 
                 # --- Model 2: StatsForecast Theta (min 10 points) ---
                 if n_points >= 10:
                     try:
+                        start_t = time.time()
                         active_models["theta"] = await asyncio.to_thread(
                             fit_statsforecast_theta, df_counts
                         )
+                        ray_task_execution_seconds.labels(model_name="theta", execution_type="in_process").observe(time.time() - start_t)
                     except Exception as e:
                         logger.warning(f"Forecasting: Theta failed for trend {trend_id}: {e}")
                 else:
@@ -192,9 +223,11 @@ class ForecastingService:
                 # --- Model 3: Exponential Smoothing (min 14 points) ---
                 if n_points >= 14:
                     try:
+                        start_es = time.time()
                         active_models["exponential-smoothing"] = await asyncio.to_thread(
                             fit_exponential_smoothing, df_counts
                         )
+                        ray_task_execution_seconds.labels(model_name="exponential-smoothing", execution_type="in_process").observe(time.time() - start_es)
                     except Exception as e:
                         logger.warning(
                             f"Forecasting: ExponentialSmoothing failed for trend {trend_id}: {e}"
@@ -207,11 +240,15 @@ class ForecastingService:
                 # --- Model 4 & 5: LSTM and TFT/Transformer (min 14 points) ---
                 if n_points >= 14:
                     try:
+                        start_n = time.time()
                         lstm_df, tft_df = await asyncio.to_thread(
                             fit_lstm_and_transformer, df_counts
                         )
                         active_models["lstm"] = lstm_df
                         active_models["transformer"] = tft_df
+                        dur = time.time() - start_n
+                        ray_task_execution_seconds.labels(model_name="lstm", execution_type="in_process").observe(dur)
+                        ray_task_execution_seconds.labels(model_name="transformer", execution_type="in_process").observe(dur)
                     except Exception as e:
                         logger.warning(
                             f"Forecasting: Neural models (LSTM/TFT) failed for trend {trend_id}: {e}"
@@ -224,7 +261,9 @@ class ForecastingService:
                 # --- Model 6: ARIMA (min 30 points) ---
                 if n_points >= 30:
                     try:
+                        start_a = time.time()
                         active_models["arima"] = await asyncio.to_thread(fit_arima, df_counts)
+                        ray_task_execution_seconds.labels(model_name="arima", execution_type="in_process").observe(time.time() - start_a)
                     except Exception as e:
                         logger.warning(f"Forecasting: ARIMA failed for trend {trend_id}: {e}")
                 else:
