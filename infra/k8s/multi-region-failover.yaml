@@ -1,0 +1,42 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: foresight-ingress-global
+  namespace: foresight
+  annotations:
+    # MULTI-REGION FAILOVER SPECIFICATION:
+    # This configuration uses external global load balancer annotations (e.g. Google Cloud GCE Ingress)
+    # to distribute traffic across active clusters in East/West regions.
+    # Note: Without real multi-cluster access, this is verified only for schema structure and logical routing rules.
+    kubernetes.io/ingress.class: "gce"
+    kubernetes.io/ingress.global-static-ip-name: "foresight-global-ip"
+    ingress.gcp.kubernetes.io/pre-shared-cert: "foresight-ssl-cert"
+    # Enable CDN and health checking for low-latency multi-region replication routing
+    kubernetes.io/ingress.allow-http: "false"
+spec:
+  rules:
+    - host: foresight.ai
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: gateway-service
+                port:
+                  number: 8000
+---
+# LOGICAL FAILOVER DNS SETUP (REPRESENTATIVE FOR ROUTE53 / CLOUD DNS)
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: multi-region-dns-failover
+  namespace: foresight
+  annotations:
+    description: "Multi-region DNS primary/secondary routing rules (Logical design only)"
+data:
+  primary-region: "us-east-1"
+  backup-region: "us-west-2"
+  dns-routing-policy: "Failover"
+  health-check-interval-seconds: "10"
+  failover-threshold-consecutive-failures: "3"

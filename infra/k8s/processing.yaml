@@ -1,0 +1,94 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: foresight-processing
+  namespace: foresight
+  labels:
+    app: foresight-processing
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: foresight-processing
+  template:
+    metadata:
+      labels:
+        app: foresight-processing
+    spec:
+      containers:
+        - name: processing
+          image: shlok148dev/foresight-processing:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8002
+          envFrom:
+            - configMapRef:
+                name: foresight-config
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: foresight-secrets
+                  key: DATABASE_URL
+            - name: SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: foresight-secrets
+                  key: SECRET_KEY
+          resources:
+            requests:
+              cpu: "200m"
+              memory: "512Mi"
+            limits:
+              cpu: "1000m"
+              memory: "1024Mi"
+          readinessProbe:
+            httpGet:
+              path: "/health"
+              port: 8002
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: "/health"
+              port: 8002
+            initialDelaySeconds: 20
+            periodSeconds: 15
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: processing-service
+  namespace: foresight
+spec:
+  selector:
+    app: foresight-processing
+  ports:
+    - protocol: TCP
+      port: 8002
+      targetPort: 8002
+  type: ClusterIP
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: foresight-processing-hpa
+  namespace: foresight
+spec:
+  # JUSTIFICATION FOR AUTOSCALING:
+  # Processing service handles NLP parsing, embedding generations, and indexing to ES.
+  # This scales directly with bursty signal ingestion rates from upstream Kafka feeds.
+  # A moderate CPU target of 60% allows scaling out quickly when social feeds spike.
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: foresight-processing
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 60

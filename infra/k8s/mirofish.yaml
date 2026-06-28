@@ -1,0 +1,91 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: foresight-mirofish
+  namespace: foresight
+  labels:
+    app: foresight-mirofish
+spec:
+  replicas: 1  # Base warm replica to eliminate cold start latency
+  selector:
+    matchLabels:
+      app: foresight-mirofish
+  template:
+    metadata:
+      labels:
+        app: foresight-mirofish
+    spec:
+      containers:
+        - name: mirofish
+          image: shlok148dev/foresight-mirofish:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 5001
+          envFrom:
+            - configMapRef:
+                name: foresight-config
+          env:
+            - name: LLM_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: foresight-secrets
+                  key: GROQ_API_KEY
+          resources:
+            requests:
+              cpu: "200m"  # Minimal request during idle
+              memory: "256Mi"
+            limits:
+              cpu: "1000m"  # High limits during LLM response polling and simulation round processing
+              memory: "512Mi"
+          readinessProbe:
+            httpGet:
+              path: "/health"
+              port: 5001
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: "/health"
+              port: 5001
+            initialDelaySeconds: 15
+            periodSeconds: 15
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mirofish-service
+  namespace: foresight
+spec:
+  selector:
+    app: foresight-mirofish
+  ports:
+    - protocol: TCP
+      port: 5001
+      targetPort: 5001
+  type: ClusterIP
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: foresight-mirofish-hpa
+  namespace: foresight
+spec:
+  # JUSTIFICATION FOR DEPLOYMENT + HPA OVER JOB PATTERN:
+  # MiroFish runs short simulations (~15-60 seconds) triggered synchronously by the frontend.
+  # A Kubernetes Job would incur a 15-30s container scheduling cold-start overhead, which is
+  # unacceptable for interactive dashboard queries.
+  # Thus, a Deployment with 1 replica keeps the API warm for instant requests.
+  # An aggressive HPA CPU threshold (40%) scales up quickly to handle concurrent simulation runs.
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: foresight-mirofish
+  minReplicas: 1
+  maxReplicas: 5
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 40

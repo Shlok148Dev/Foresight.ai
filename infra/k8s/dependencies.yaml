@@ -1,0 +1,152 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: foresight-redis
+  namespace: foresight
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: foresight-redis
+  template:
+    metadata:
+      labels:
+        app: foresight-redis
+    spec:
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          ports:
+            - containerPort: 6379
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis-service
+  namespace: foresight
+spec:
+  selector:
+    app: foresight-redis
+  ports:
+    - protocol: TCP
+      port: 6379
+      targetPort: 6379
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: foresight-elasticsearch
+  namespace: foresight
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: foresight-elasticsearch
+  template:
+    metadata:
+      labels:
+        app: foresight-elasticsearch
+    spec:
+      containers:
+        - name: elasticsearch
+          image: docker.elastic.co/elasticsearch/elasticsearch:8.15.0
+          env:
+            - name: discovery.type
+              value: "single-node"
+            - name: xpack.security.enabled
+              value: "false"
+          ports:
+            - containerPort: 9200
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: elasticsearch-service
+  namespace: foresight
+spec:
+  selector:
+    app: foresight-elasticsearch
+  ports:
+    - protocol: TCP
+      port: 9200
+      targetPort: 9200
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: foresight-zookeeper
+  namespace: foresight
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: foresight-zookeeper
+  template:
+    metadata:
+      labels:
+        app: foresight-zookeeper
+    spec:
+      containers:
+        - name: zookeeper
+          image: confluentinc/cp-zookeeper:7.3.0
+          env:
+            - name: ZOOKEEPER_CLIENT_PORT
+              value: "2181"
+          ports:
+            - containerPort: 2181
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: zookeeper
+  namespace: foresight
+spec:
+  selector:
+    app: foresight-zookeeper
+  ports:
+    - protocol: TCP
+      port: 2181
+      targetPort: 2181
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: foresight-kafka
+  namespace: foresight
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: foresight-kafka
+  template:
+    metadata:
+      labels:
+        app: foresight-kafka
+    spec:
+      containers:
+        - name: kafka
+          image: confluentinc/cp-kafka:7.3.0
+          env:
+            - name: KAFKA_BROKER_ID
+              value: "1"
+            - name: KAFKA_ZOOKEEPER_CONNECT
+              value: "zookeeper:2181"
+            - name: KAFKA_ADVERTISED_LISTENERS
+              value: "PLAINTEXT://kafka-service:9092"
+            - name: KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR
+              value: "1"
+          ports:
+            - containerPort: 9092
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kafka-service
+  namespace: foresight
+spec:
+  selector:
+    app: foresight-kafka
+  ports:
+    - protocol: TCP
+      port: 9092
+      targetPort: 9092

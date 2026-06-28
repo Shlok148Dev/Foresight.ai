@@ -1,0 +1,80 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: foresight-ingestion
+  namespace: foresight
+  labels:
+    app: foresight-ingestion
+spec:
+  # JUSTIFICATION FOR REPLICAS:
+  # Ingestion handles polling third-party API connectors (Twitter, Reddit, HackerNews).
+  # Polling load is fairly steady and bound by third-party rate limits. Aggressive autoscaling
+  # via HPA would cause API token rate-limiting issues and connection exhaustion on Supabase/Redis.
+  # A fixed replica count of 2 ensures high availability (HA) without rate-limit thrashing.
+  replicas: 2
+  selector:
+    matchLabels:
+      app: foresight-ingestion
+  template:
+    metadata:
+      labels:
+        app: foresight-ingestion
+    spec:
+      containers:
+        - name: ingestion
+          image: shlok148dev/foresight-ingestion:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8001
+          envFrom:
+            - configMapRef:
+                name: foresight-config
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: foresight-secrets
+                  key: DATABASE_URL
+            - name: SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: foresight-secrets
+                  key: SECRET_KEY
+            - name: HUGGINGFACE_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: foresight-secrets
+                  key: HUGGINGFACE_TOKEN
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+          readinessProbe:
+            httpGet:
+              path: "/health"
+              port: 8001
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: "/health"
+              port: 8001
+            initialDelaySeconds: 20
+            periodSeconds: 15
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ingestion-service
+  namespace: foresight
+spec:
+  selector:
+    app: foresight-ingestion
+  ports:
+    - protocol: TCP
+      port: 8001
+      targetPort: 8001
+  type: ClusterIP

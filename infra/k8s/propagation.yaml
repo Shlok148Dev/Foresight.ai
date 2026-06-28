@@ -1,0 +1,94 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: foresight-propagation
+  namespace: foresight
+  labels:
+    app: foresight-propagation
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: foresight-propagation
+  template:
+    metadata:
+      labels:
+        app: foresight-propagation
+    spec:
+      containers:
+        - name: propagation
+          image: shlok148dev/foresight-propagation:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8004
+          envFrom:
+            - configMapRef:
+                name: foresight-config
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: foresight-secrets
+                  key: DATABASE_URL
+            - name: SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: foresight-secrets
+                  key: SECRET_KEY
+          resources:
+            requests:
+              cpu: "500m"  # High demand for PyTorch and network graph traversals
+              memory: "1Gi"
+            limits:
+              cpu: "2000m"
+              memory: "2Gi"
+          readinessProbe:
+            httpGet:
+              path: "/health"
+              port: 8004
+            initialDelaySeconds: 20
+            periodSeconds: 15
+          livenessProbe:
+            httpGet:
+              path: "/health"
+              port: 8004
+            initialDelaySeconds: 25
+            periodSeconds: 20
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: propagation-service
+  namespace: foresight
+spec:
+  selector:
+    app: foresight-propagation
+  ports:
+    - protocol: TCP
+      port: 8004
+      targetPort: 8004
+  type: ClusterIP
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: foresight-propagation-hpa
+  namespace: foresight
+spec:
+  # JUSTIFICATION FOR AUTOSCALING:
+  # Propagation performs GraphSAGE representation learning and network graph calculations.
+  # PyTorch tensor math and Dijkstra shortest-path calculations consume significant CPU.
+  # Scaling is targeted at 55% CPU utilization to maintain low latency for interactive user queries.
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: foresight-propagation
+  minReplicas: 2
+  maxReplicas: 8
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 55
