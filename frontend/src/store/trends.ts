@@ -14,6 +14,7 @@ export interface Trend {
   description?: string
   propagationData?: { nodes: any[]; edges: any[] }
   anomaliesData?: any[]
+  comparisonData?: any
 }
 
 interface TrendStore {

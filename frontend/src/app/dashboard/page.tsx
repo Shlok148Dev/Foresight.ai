@@ -131,6 +131,17 @@ export default function Dashboard() {
           }
         })
         .catch((err) => console.error('Failed to fetch anomalies:', err));
+
+      // 4. Comparison
+      detectionsApi.getComparison(selectedTrendId)
+        .then((res) => {
+          if (res.data && res.data.status === 'success') {
+            updateTrend(selectedTrendId, {
+              comparisonData: res.data,
+            });
+          }
+        })
+        .catch((err) => console.error('Failed to fetch comparison data:', err));
     });
   }, [selectedTrendId, updateTrend]);
 

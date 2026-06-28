@@ -1,0 +1,20 @@
+[
+  {
+    "user_id": 0,
+    "username": "tech_guru",
+    "name": "James Miller",
+    "bio": "Passionate about hospitality & tourism.",
+    "persona": "James is an enthusiastic participant in social discussions.",
+    "karma": 1500,
+    "created_at": "2026-06-24",
+    "age": 25,
+    "gender": "male",
+    "mbti": "INTJ",
+    "country": "UK",
+    "profession": "Student",
+    "interested_topics": [
+      "Technology",
+      "Education"
+    ]
+  }
+]

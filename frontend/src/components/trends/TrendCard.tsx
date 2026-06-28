@@ -104,23 +104,137 @@ export default function TrendCard({ trend, index }: TrendCardProps) {
           transition={{ duration: 0.3 }}
           className="mt-4 pt-4 border-t border-[var(--color-border)] space-y-4 text-xs font-mono"
         >
-          {/* Predictive Forecast Section */}
-          <div className="space-y-1">
-            <h4 className="font-bold text-[var(--color-accent-primary)] uppercase tracking-wider text-[10px]">
-              🔮 Predictive Forecast (6-Model Ensemble)
+          {/* Co-Equal Prediction Engines Comparison */}
+          <div className="space-y-2">
+            <h4 className="font-bold text-[var(--color-accent-primary)] uppercase tracking-wider text-[10px] flex items-center justify-between">
+              <span>🧬 Co-Equal Prediction Comparison</span>
+              <div className="flex gap-1.5 items-center">
+                {trend.comparisonData?.directional_agreement && (
+                  <span className={`text-[8px] border px-1.5 py-0.2 rounded font-mono ${
+                    trend.comparisonData.directional_agreement === 'not_directly_comparable'
+                      ? 'bg-[var(--color-bg-elevated)] border-[var(--color-border)] text-[var(--color-text-secondary)]'
+                      : 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'
+                  }`}>
+                    {trend.comparisonData.directional_agreement === 'not_directly_comparable'
+                      ? 'Agreement: Pending Forecast'
+                      : `Agreement: ${trend.comparisonData.directional_agreement}`}
+                  </span>
+                )}
+                <span className="text-[8px] bg-[var(--color-bg-elevated)] border border-[var(--color-border)] px-1.5 py-0.2 rounded text-[var(--color-text-secondary)] font-mono">Empirical vs. Simulated</span>
+              </div>
             </h4>
-            <div className="bg-[var(--color-bg-elevated)] p-2.5 rounded-lg border border-[var(--color-border)] grid grid-cols-2 gap-2 text-[10px]">
-              <div>
-                <span className="text-[var(--color-text-secondary)]">Estimated Peak:</span>
-                <div className="font-semibold text-[var(--color-text-primary)] mt-0.5">
-                  {trend.peak_day ? new Date(trend.peak_day).toLocaleDateString() : 'TBD (Insufficient History)'}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {/* Left Column: Empirical Ensemble */}
+              <div className="bg-[var(--color-bg-elevated)] p-3 rounded-lg border border-[var(--color-border)] space-y-2 flex flex-col justify-between">
+                <div className="space-y-2 w-full">
+                  <div className="text-[9px] font-bold text-[var(--color-accent-primary)] uppercase flex items-center gap-1">
+                    <span>📊</span> Empirical Ensemble (Prophet)
+                  </div>
+                  
+                  {trend.comparisonData?.empirical_ensemble?.status === 'insufficient_data' ? (
+                    <div className="space-y-2 pt-1 w-full">
+                      <div className="flex items-center gap-1.5 text-[9px] text-[var(--color-text-secondary)]">
+                        <span className="relative flex h-1.5 w-1.5">
+                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[var(--color-accent-primary)] opacity-75"></span>
+                          <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-[var(--color-accent-primary)]"></span>
+                        </span>
+                        <span className="font-semibold uppercase tracking-wider text-[8px]">Confidence Building Stage</span>
+                      </div>
+                      
+                      <p className="text-[10px] text-[var(--color-text-secondary)] leading-relaxed font-sans">
+                        The empirical model is accumulating historical signal history to calibrate confidence bands.
+                      </p>
+                      
+                      <div className="space-y-1 pt-1">
+                        <div className="flex justify-between text-[8px] text-[var(--color-text-secondary)]">
+                          <span>Accumulated Signal History:</span>
+                          <span className="font-bold text-[var(--color-text-primary)]">
+                            {Math.min(trend.signal_count || 3, 14)} / 14 signals
+                          </span>
+                        </div>
+                        <div className="w-full bg-[var(--color-bg-surface)] h-1 rounded-full overflow-hidden border border-[var(--color-border)]/50">
+                          <div 
+                            className="bg-[var(--color-accent-primary)] h-full rounded-full transition-all duration-500"
+                            style={{ width: `${Math.min(((trend.signal_count || 3) / 14) * 100, 100)}%` }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5 text-[10px]">
+                      <div>
+                        <span className="text-[var(--color-text-secondary)]">Estimated Peak:</span>
+                        <div className="font-semibold text-[var(--color-text-primary)] mt-0.5 font-bold">
+                          {trend.peak_day ? new Date(trend.peak_day).toLocaleDateString() : 'TBD (Insufficient History)'}
+                        </div>
+                      </div>
+                      <div>
+                        <span className="text-[var(--color-text-secondary)]">Mainstream ETA:</span>
+                        <div className="font-semibold text-[var(--color-signal-trending)] mt-0.5 font-bold">
+                          {trend.mainstream_eta || 'TBD (Gathering Data)'}
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
-              <div>
-                <span className="text-[var(--color-text-secondary)]">Mainstream ETA:</span>
-                <div className="font-semibold text-[var(--color-text-primary)] mt-0.5 font-bold text-[var(--color-signal-trending)]">
-                  {trend.mainstream_eta || 'TBD (Gathering Data)'}
+
+              {/* Right Column: Simulated Social Reaction */}
+              <div className="bg-[var(--color-bg-elevated)] p-3 rounded-lg border border-[var(--color-border)] space-y-2">
+                <div className="text-[9px] font-bold text-[var(--color-accent-secondary)] uppercase flex items-center gap-1">
+                  <span>🐠</span> Simulated Reaction (MiroFish)
                 </div>
+                {trend.comparisonData && trend.comparisonData.simulated_social_reaction ? (
+                  <div className="space-y-1.5 text-[10px]">
+                    <div className="grid grid-cols-2 gap-1">
+                      <div>
+                        <span className="text-[var(--color-text-secondary)]">Virality:</span>
+                        <div className="font-bold text-[var(--color-text-primary)]">
+                          {Math.round(trend.comparisonData.simulated_social_reaction.virality_coefficient * 100)}%
+                        </div>
+                      </div>
+                      <div>
+                        <span className="text-[var(--color-text-secondary)]">Decay Prob:</span>
+                        <div className="font-semibold text-[var(--color-text-primary)]">
+                          {Math.round(trend.comparisonData.simulated_social_reaction.decay_probability * 100)}%
+                        </div>
+                      </div>
+                    </div>
+                    <div>
+                      <span className="text-[var(--color-text-secondary)]">Simulated Mainstream ETA:</span>
+                      <div className="font-semibold text-[var(--color-accent-secondary)] font-bold">
+                        {trend.comparisonData.simulated_social_reaction.mainstream_eta_hours} hours
+                      </div>
+                    </div>
+                    
+                    {/* Simulated Agent Posts */}
+                    {(() => {
+                      const twitter_acts = trend.comparisonData.simulated_social_reaction.twitter_actions || [];
+                      const reddit_acts = trend.comparisonData.simulated_social_reaction.reddit_actions || [];
+                      const posts = [...twitter_acts, ...reddit_acts].filter(a => a.action_type === 'CREATE_POST' || a.action_type === 'CREATE_COMMENT');
+                      if (posts.length > 0) {
+                        return (
+                          <div className="mt-2 pt-2 border-t border-[var(--color-border)]/50 space-y-1">
+                            <span className="text-[8px] text-[var(--color-text-secondary)] uppercase font-semibold">Generated Agent Activity:</span>
+                            <div className="space-y-1 max-h-16 overflow-y-auto pr-1">
+                              {posts.slice(0, 2).map((p, idx) => (
+                                <div key={idx} className="bg-[var(--color-bg-surface)] p-1 rounded border border-[var(--color-border)]/30 text-[9px] text-[var(--color-text-primary)] font-sans">
+                                  <span className="text-[var(--color-accent-secondary)] font-semibold font-mono">@{p.agent_name}:</span> {p.action_args.content}
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      }
+                      return null;
+                    })()}
+                  </div>
+                ) : (
+                  <div className="flex flex-col items-center justify-center py-4 text-[10px] text-[var(--color-text-secondary)]">
+                    <span className="pulse-dot w-2 h-2 rounded-full bg-[var(--color-accent-secondary)] mb-2" />
+                    <span>Running MiroFish simulation...</span>
+                  </div>
+                )}
               </div>
             </div>
           </div>

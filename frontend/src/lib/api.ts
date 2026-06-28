@@ -89,6 +89,8 @@ export const detectionsApi = {
   getPropagation: (id: string) => api.get(`/trends/${id}/propagation`),
   
   getAnomalies: (id: string) => api.get(`/trends/${id}/anomalies`),
+  
+  getComparison: (id: string) => api.get(`/trends/${id}/comparison`),
 };
 
 export const searchApi = {

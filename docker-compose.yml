@@ -212,6 +212,26 @@ services:
       KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
 
+  # ── MiroFish Service ──
+  mirofish:
+    build:
+      context: ./mirofish/backend
+      dockerfile: Dockerfile
+    container_name: foresight-mirofish
+    ports:
+      - "5001:5001"
+    env_file:
+      - .env
+    environment:
+      - LLM_API_KEY=${GROQ_API_KEY}
+      - LLM_BASE_URL=https://api.groq.com/openai/v1
+      - LLM_MODEL_NAME=${GROQ_MODEL}
+      - ZEP_API_KEY=mock-zep-key
+      - FLASK_DEBUG=true
+      - FLASK_PORT=5001
+    volumes:
+      - ./mirofish/backend:/app
+
 volumes:
   redis_data:
   es_data:

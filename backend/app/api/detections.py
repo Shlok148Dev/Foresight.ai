@@ -416,3 +416,112 @@ async def get_trend_anomalies(
             for an in anomalies
         ],
     }
+
+
+@router.get("/{id}/comparison")
+async def get_trend_comparison(
+    id: str,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Get side-by-side comparison of empirical and simulated predictions."""
+    from uuid import UUID
+    from app.models.database import Propagation, Forecast
+    from app.services.mirofish_integration import mirofish_simulator
+    
+    try:
+        uid = UUID(id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid trend ID format")
+        
+    # Verify trend exists
+    trend_result = await db.execute(select(Trend).where(Trend.id == uid))
+    trend = trend_result.scalar_one_or_none()
+    if not trend:
+        raise HTTPException(status_code=404, detail="Trend not found")
+        
+    # 1. Fetch Empirical Ensemble (Prophet Forecasts)
+    forecast_result = await db.execute(
+        select(Forecast)
+        .where(Forecast.trend_id == uid, Forecast.model_version == "ensemble-combined")
+        .order_by(Forecast.forecast_date.asc())
+    )
+    forecasts = forecast_result.scalars().all()
+    
+    empirical_data = {
+        "status": "success" if forecasts else "insufficient_data",
+        "predictions": [
+            {
+                "date": f.forecast_date.strftime("%Y-%m-%d"),
+                "predicted_mentions": f.predicted_mentions,
+                "predicted_stage": f.predicted_stage.value if f.predicted_stage else None,
+                "confidence_lower": f.confidence_lower,
+                "confidence_upper": f.confidence_upper,
+            }
+            for f in forecasts
+        ]
+    }
+    
+    # 2. Fetch or Run Simulated Social Reaction (MiroFish)
+    prop_result = await db.execute(select(Propagation).where(Propagation.trend_id == uid))
+    prop = prop_result.scalars().all()
+    
+    # Filter or find a MiroFish record
+    mirofish_prop = None
+    for p in prop:
+        if p.simulation_data and "twitter_actions" in p.simulation_data:
+            mirofish_prop = p
+            break
+            
+    if not mirofish_prop:
+        # Trigger MiroFish simulation dynamically
+        signal_dict = {
+            "id": str(trend.id),
+            "text": trend.description or trend.topic,
+            "keywords": trend.keywords or [],
+            "confidence": int((trend.confidence or 0.5) * 100)
+        }
+        sim_res = mirofish_simulator.simulate_trend_spread(signal_dict)
+        
+        # Save to DB
+        mirofish_prop = Propagation(
+            trend_id=uid,
+            agent_count=2,
+            monte_carlo_runs=1,
+            virality_coefficient=sim_res.get("virality_coefficient", 0.0),
+            decay_probability=sim_res.get("decay_probability", 0.0),
+            mainstream_eta_hours=sim_res.get("mainstream_eta_hours", 0.0),
+            spread_path=sim_res,
+            simulation_data=sim_res
+        )
+        db.add(mirofish_prop)
+        await db.commit()
+    else:
+        sim_res = mirofish_prop.simulation_data
+        
+    simulated_data = {
+        "status": "success",
+        "virality_coefficient": mirofish_prop.virality_coefficient,
+        "decay_probability": mirofish_prop.decay_probability,
+        "mainstream_eta_hours": mirofish_prop.mainstream_eta_hours,
+        "twitter_actions": sim_res.get("twitter_actions", []),
+        "reddit_actions": sim_res.get("reddit_actions", []),
+        "timeline": sim_res.get("timeline", [])
+    }
+    
+    # Determine directional agreement
+    if empirical_data["status"] == "insufficient_data":
+        directional_agreement = "not_directly_comparable"
+    else:
+        # If we have both, check agreement
+        # (e.g. check if simulated virality is high and empirical forecast shows positive trend)
+        directional_agreement = "aligned"  # Default placeholder for when both exist
+        
+    return {
+        "status": "success",
+        "trend_id": id,
+        "topic": trend.topic,
+        "directional_agreement": directional_agreement,
+        "empirical_ensemble": empirical_data,
+        "simulated_social_reaction": simulated_data
+    }

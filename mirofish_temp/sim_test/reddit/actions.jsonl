@@ -1,0 +1,82 @@
+{"timestamp": "2026-06-25T00:03:25.177972", "event_type": "simulation_start", "platform": "reddit", "total_rounds": 2, "agents_count": 1}
+{"round": 0, "timestamp": "2026-06-25T00:03:25.180121", "event_type": "round_start", "simulated_hour": 0}
+{"round": 0, "timestamp": "2026-06-25T00:03:25.180630", "event_type": "round_end", "actions_count": 0}
+{"round": 1, "timestamp": "2026-06-25T00:03:25.183160", "event_type": "round_start", "simulated_hour": 0}
+{"round": 1, "timestamp": "2026-06-25T00:03:25.184165", "event_type": "round_end", "actions_count": 0}
+{"round": 2, "timestamp": "2026-06-25T00:03:25.185204", "event_type": "round_start", "simulated_hour": 0}
+{"round": 2, "timestamp": "2026-06-25T00:03:25.190541", "event_type": "round_end", "actions_count": 0}
+{"timestamp": "2026-06-25T00:03:25.191066", "event_type": "simulation_end", "platform": "reddit", "total_rounds": 2, "total_actions": 0}
+{"timestamp": "2026-06-25T00:34:13.031181", "event_type": "simulation_start", "platform": "reddit", "total_rounds": 2, "agents_count": 1}
+{"round": 0, "timestamp": "2026-06-25T00:34:13.032295", "event_type": "round_start", "simulated_hour": 0}
+{"round": 0, "timestamp": "2026-06-25T00:34:13.033415", "event_type": "round_end", "actions_count": 0}
+{"round": 1, "timestamp": "2026-06-25T00:34:13.033415", "event_type": "round_start", "simulated_hour": 0}
+{"round": 1, "timestamp": "2026-06-25T00:34:13.034603", "event_type": "round_end", "actions_count": 0}
+{"round": 2, "timestamp": "2026-06-25T00:34:13.035192", "event_type": "round_start", "simulated_hour": 0}
+{"round": 2, "timestamp": "2026-06-25T00:34:13.035192", "event_type": "round_end", "actions_count": 0}
+{"timestamp": "2026-06-25T00:34:13.035754", "event_type": "simulation_end", "platform": "reddit", "total_rounds": 2, "total_actions": 0}
+{"timestamp": "2026-06-25T00:34:43.273255", "event_type": "simulation_start", "platform": "reddit", "total_rounds": 2, "agents_count": 1}
+{"round": 0, "timestamp": "2026-06-25T00:34:43.274112", "event_type": "round_start", "simulated_hour": 0}
+{"round": 0, "timestamp": "2026-06-25T00:34:43.274618", "event_type": "round_end", "actions_count": 0}
+{"round": 1, "timestamp": "2026-06-25T00:34:43.274618", "event_type": "round_start", "simulated_hour": 0}
+{"round": 1, "timestamp": "2026-06-25T00:34:47.901166", "event_type": "round_end", "actions_count": 0}
+{"round": 2, "timestamp": "2026-06-25T00:34:47.901717", "event_type": "round_start", "simulated_hour": 0}
+{"round": 2, "timestamp": "2026-06-25T00:34:48.166007", "event_type": "round_end", "actions_count": 0}
+{"timestamp": "2026-06-25T00:34:48.166543", "event_type": "simulation_end", "platform": "reddit", "total_rounds": 2, "total_actions": 0}
+{"timestamp": "2026-06-27T23:49:09.649662", "event_type": "simulation_start", "platform": "reddit", "total_rounds": 2, "agents_count": 1}
+{"round": 0, "timestamp": "2026-06-27T23:49:09.651682", "event_type": "round_start", "simulated_hour": 0}
+{"round": 0, "timestamp": "2026-06-27T23:49:09.652196", "event_type": "round_end", "actions_count": 0}
+{"round": 1, "timestamp": "2026-06-27T23:49:09.652196", "event_type": "round_start", "simulated_hour": 0}
+{"round": 1, "timestamp": "2026-06-27T23:49:13.509924", "event_type": "round_end", "actions_count": 0}
+{"round": 2, "timestamp": "2026-06-27T23:49:13.510456", "event_type": "round_start", "simulated_hour": 0}
+{"round": 2, "timestamp": "2026-06-27T23:49:13.866717", "event_type": "round_end", "actions_count": 0}
+{"timestamp": "2026-06-27T23:49:13.867235", "event_type": "simulation_end", "platform": "reddit", "total_rounds": 2, "total_actions": 0}
+{"timestamp": "2026-06-27T23:50:00.859715", "event_type": "simulation_start", "platform": "reddit", "total_rounds": 2, "agents_count": 1}
+{"round": 0, "timestamp": "2026-06-27T23:50:00.860221", "event_type": "round_start", "simulated_hour": 0}
+{"round": 0, "timestamp": "2026-06-27T23:50:00.860738", "event_type": "round_end", "actions_count": 0}
+{"round": 1, "timestamp": "2026-06-27T23:50:00.861291", "event_type": "round_start", "simulated_hour": 0}
+{"round": 1, "timestamp": "2026-06-27T23:50:03.197744", "event_type": "round_end", "actions_count": 0}
+{"round": 2, "timestamp": "2026-06-27T23:50:03.198272", "event_type": "round_start", "simulated_hour": 0}
+{"round": 2, "timestamp": "2026-06-27T23:50:04.091014", "event_type": "round_end", "actions_count": 0}
+{"timestamp": "2026-06-27T23:50:04.091558", "event_type": "simulation_end", "platform": "reddit", "total_rounds": 2, "total_actions": 0}
+{"timestamp": "2026-06-27T23:50:35.896656", "event_type": "simulation_start", "platform": "reddit", "total_rounds": 2, "agents_count": 1}
+{"round": 0, "timestamp": "2026-06-27T23:50:35.897655", "event_type": "round_start", "simulated_hour": 0}
+{"round": 0, "timestamp": "2026-06-27T23:50:35.898482", "event_type": "round_end", "actions_count": 0}
+{"round": 1, "timestamp": "2026-06-27T23:50:35.899022", "event_type": "round_start", "simulated_hour": 0}
+{"round": 1, "timestamp": "2026-06-27T23:50:36.781112", "event_type": "round_end", "actions_count": 0}
+{"round": 2, "timestamp": "2026-06-27T23:50:36.781661", "event_type": "round_start", "simulated_hour": 0}
+{"round": 2, "timestamp": "2026-06-27T23:50:37.081671", "event_type": "round_end", "actions_count": 0}
+{"timestamp": "2026-06-27T23:50:37.082217", "event_type": "simulation_end", "platform": "reddit", "total_rounds": 2, "total_actions": 0}
+{"timestamp": "2026-06-27T23:51:16.489936", "event_type": "simulation_start", "platform": "reddit", "total_rounds": 2, "agents_count": 1}
+{"round": 0, "timestamp": "2026-06-27T23:51:16.490943", "event_type": "round_start", "simulated_hour": 0}
+{"round": 0, "timestamp": "2026-06-27T23:51:16.491462", "event_type": "round_end", "actions_count": 0}
+{"round": 1, "timestamp": "2026-06-27T23:51:16.492003", "event_type": "round_start", "simulated_hour": 0}
+{"round": 1, "timestamp": "2026-06-27T23:51:17.340053", "event_type": "round_end", "actions_count": 0}
+{"round": 2, "timestamp": "2026-06-27T23:51:17.340607", "event_type": "round_start", "simulated_hour": 0}
+{"round": 2, "timestamp": "2026-06-27T23:51:17.607220", "event_type": "round_end", "actions_count": 0}
+{"timestamp": "2026-06-27T23:51:17.607738", "event_type": "simulation_end", "platform": "reddit", "total_rounds": 2, "total_actions": 0}
+{"timestamp": "2026-06-27T23:52:57.888100", "event_type": "simulation_start", "platform": "reddit", "total_rounds": 2, "agents_count": 1}
+{"round": 0, "timestamp": "2026-06-27T23:52:57.889452", "event_type": "round_start", "simulated_hour": 0}
+{"round": 0, "timestamp": "2026-06-27T23:52:57.889452", "event_type": "round_end", "actions_count": 0}
+{"round": 1, "timestamp": "2026-06-27T23:52:57.889986", "event_type": "round_start", "simulated_hour": 0}
+{"round": 1, "timestamp": "2026-06-27T23:52:58.844166", "event_type": "round_end", "actions_count": 0}
+{"round": 2, "timestamp": "2026-06-27T23:52:58.844710", "event_type": "round_start", "simulated_hour": 0}
+{"round": 2, "timestamp": "2026-06-27T23:52:59.142952", "event_type": "round_end", "actions_count": 0}
+{"timestamp": "2026-06-27T23:52:59.143495", "event_type": "simulation_end", "platform": "reddit", "total_rounds": 2, "total_actions": 0}
+{"timestamp": "2026-06-27T23:53:43.396882", "event_type": "simulation_start", "platform": "reddit", "total_rounds": 2, "agents_count": 1}
+{"round": 0, "timestamp": "2026-06-27T23:53:43.397578", "event_type": "round_start", "simulated_hour": 0}
+{"round": 0, "timestamp": "2026-06-27T23:53:43.397578", "event_type": "round_end", "actions_count": 0}
+{"round": 1, "timestamp": "2026-06-27T23:53:43.398641", "event_type": "round_start", "simulated_hour": 0}
+{"round": 1, "timestamp": "2026-06-27T23:53:44.236336", "event_type": "round_end", "actions_count": 0}
+{"round": 2, "timestamp": "2026-06-27T23:53:44.236855", "event_type": "round_start", "simulated_hour": 0}
+{"round": 2, "timestamp": "2026-06-27T23:53:44.479464", "event_type": "round_end", "actions_count": 0}
+{"timestamp": "2026-06-27T23:53:44.560004", "event_type": "simulation_end", "platform": "reddit", "total_rounds": 2, "total_actions": 0}
+{"timestamp": "2026-06-27T23:54:14.493258", "event_type": "simulation_start", "platform": "reddit", "total_rounds": 2, "agents_count": 1}
+{"round": 0, "timestamp": "2026-06-27T23:54:14.494872", "event_type": "round_start", "simulated_hour": 0}
+{"round": 0, "timestamp": "2026-06-27T23:54:14.495403", "event_type": "round_end", "actions_count": 0}
+{"round": 1, "timestamp": "2026-06-27T23:54:14.495403", "event_type": "round_start", "simulated_hour": 0}
+{"round": 1, "timestamp": "2026-06-27T23:54:15.805732", "agent_id": 0, "agent_name": "Tech Guru", "action_type": "CREATE_POST", "action_args": {"content": "Hello everyone, I'm tech_guru, nice to be here. What are your thoughts on the latest AI advancements?", "post_id": 1}, "result": null, "success": true}
+{"round": 1, "timestamp": "2026-06-27T23:54:15.805732", "event_type": "round_end", "actions_count": 1}
+{"round": 2, "timestamp": "2026-06-27T23:54:15.805732", "event_type": "round_start", "simulated_hour": 0}
+{"round": 2, "timestamp": "2026-06-27T23:54:16.685295", "agent_id": 0, "agent_name": "Tech Guru", "action_type": "CREATE_COMMENT", "action_args": {"content": "I think AI has the potential to revolutionize many industries, but we need to be cautious about its impact on job markets.", "comment_id": 1}, "result": null, "success": true}
+{"round": 2, "timestamp": "2026-06-27T23:54:16.685295", "event_type": "round_end", "actions_count": 1}
+{"timestamp": "2026-06-27T23:54:16.686370", "event_type": "simulation_end", "platform": "reddit", "total_rounds": 2, "total_actions": 2}

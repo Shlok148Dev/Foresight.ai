@@ -1,0 +1,81 @@
+{"timestamp": "2026-06-25T00:03:25.074096", "event_type": "simulation_start", "platform": "twitter", "total_rounds": 2, "agents_count": 1}
+{"round": 0, "timestamp": "2026-06-25T00:03:25.075579", "event_type": "round_start", "simulated_hour": 0}
+{"round": 0, "timestamp": "2026-06-25T00:03:25.076086", "event_type": "round_end", "actions_count": 0}
+{"round": 1, "timestamp": "2026-06-25T00:03:25.077098", "event_type": "round_start", "simulated_hour": 0}
+{"round": 1, "timestamp": "2026-06-25T00:03:25.078097", "event_type": "round_end", "actions_count": 0}
+{"round": 2, "timestamp": "2026-06-25T00:03:25.078097", "event_type": "round_start", "simulated_hour": 0}
+{"round": 2, "timestamp": "2026-06-25T00:03:25.082096", "event_type": "round_end", "actions_count": 0}
+{"timestamp": "2026-06-25T00:03:25.085145", "event_type": "simulation_end", "platform": "twitter", "total_rounds": 2, "total_actions": 0}
+{"timestamp": "2026-06-25T00:34:12.935050", "event_type": "simulation_start", "platform": "twitter", "total_rounds": 2, "agents_count": 1}
+{"round": 0, "timestamp": "2026-06-25T00:34:12.936311", "event_type": "round_start", "simulated_hour": 0}
+{"round": 0, "timestamp": "2026-06-25T00:34:12.936855", "event_type": "round_end", "actions_count": 0}
+{"round": 1, "timestamp": "2026-06-25T00:34:12.937945", "event_type": "round_start", "simulated_hour": 0}
+{"round": 1, "timestamp": "2026-06-25T00:34:12.937945", "event_type": "round_end", "actions_count": 0}
+{"round": 2, "timestamp": "2026-06-25T00:34:12.938561", "event_type": "round_start", "simulated_hour": 0}
+{"round": 2, "timestamp": "2026-06-25T00:34:12.939085", "event_type": "round_end", "actions_count": 0}
+{"timestamp": "2026-06-25T00:34:12.939626", "event_type": "simulation_end", "platform": "twitter", "total_rounds": 2, "total_actions": 0}
+{"timestamp": "2026-06-25T00:34:43.169896", "event_type": "simulation_start", "platform": "twitter", "total_rounds": 2, "agents_count": 1}
+{"round": 0, "timestamp": "2026-06-25T00:34:43.169896", "event_type": "round_start", "simulated_hour": 0}
+{"round": 0, "timestamp": "2026-06-25T00:34:43.170674", "event_type": "round_end", "actions_count": 0}
+{"round": 1, "timestamp": "2026-06-25T00:34:43.171212", "event_type": "round_start", "simulated_hour": 0}
+{"round": 1, "timestamp": "2026-06-25T00:34:47.863641", "event_type": "round_end", "actions_count": 0}
+{"round": 2, "timestamp": "2026-06-25T00:34:47.864187", "event_type": "round_start", "simulated_hour": 0}
+{"round": 2, "timestamp": "2026-06-25T00:34:48.168189", "event_type": "round_end", "actions_count": 0}
+{"timestamp": "2026-06-25T00:34:48.169266", "event_type": "simulation_end", "platform": "twitter", "total_rounds": 2, "total_actions": 0}
+{"timestamp": "2026-06-27T23:49:09.547965", "event_type": "simulation_start", "platform": "twitter", "total_rounds": 2, "agents_count": 1}
+{"round": 0, "timestamp": "2026-06-27T23:49:09.549937", "event_type": "round_start", "simulated_hour": 0}
+{"round": 0, "timestamp": "2026-06-27T23:49:09.550474", "event_type": "round_end", "actions_count": 0}
+{"round": 1, "timestamp": "2026-06-27T23:49:09.551016", "event_type": "round_start", "simulated_hour": 0}
+{"round": 1, "timestamp": "2026-06-27T23:49:13.402781", "event_type": "round_end", "actions_count": 0}
+{"round": 2, "timestamp": "2026-06-27T23:49:13.403856", "event_type": "round_start", "simulated_hour": 0}
+{"round": 2, "timestamp": "2026-06-27T23:49:13.685253", "event_type": "round_end", "actions_count": 0}
+{"timestamp": "2026-06-27T23:49:13.685253", "event_type": "simulation_end", "platform": "twitter", "total_rounds": 2, "total_actions": 0}
+{"timestamp": "2026-06-27T23:50:00.769943", "event_type": "simulation_start", "platform": "twitter", "total_rounds": 2, "agents_count": 1}
+{"round": 0, "timestamp": "2026-06-27T23:50:00.771599", "event_type": "round_start", "simulated_hour": 0}
+{"round": 0, "timestamp": "2026-06-27T23:50:00.772149", "event_type": "round_end", "actions_count": 0}
+{"round": 1, "timestamp": "2026-06-27T23:50:00.772703", "event_type": "round_start", "simulated_hour": 0}
+{"round": 1, "timestamp": "2026-06-27T23:50:03.189485", "event_type": "round_end", "actions_count": 0}
+{"round": 2, "timestamp": "2026-06-27T23:50:03.190047", "event_type": "round_start", "simulated_hour": 0}
+{"round": 2, "timestamp": "2026-06-27T23:50:04.088322", "event_type": "round_end", "actions_count": 0}
+{"timestamp": "2026-06-27T23:50:04.088322", "event_type": "simulation_end", "platform": "twitter", "total_rounds": 2, "total_actions": 0}
+{"timestamp": "2026-06-27T23:50:35.776831", "event_type": "simulation_start", "platform": "twitter", "total_rounds": 2, "agents_count": 1}
+{"round": 0, "timestamp": "2026-06-27T23:50:35.777794", "event_type": "round_start", "simulated_hour": 0}
+{"round": 0, "timestamp": "2026-06-27T23:50:35.778310", "event_type": "round_end", "actions_count": 0}
+{"round": 1, "timestamp": "2026-06-27T23:50:35.778870", "event_type": "round_start", "simulated_hour": 0}
+{"round": 1, "timestamp": "2026-06-27T23:50:36.599953", "event_type": "round_end", "actions_count": 0}
+{"round": 2, "timestamp": "2026-06-27T23:50:36.600500", "event_type": "round_start", "simulated_hour": 0}
+{"round": 2, "timestamp": "2026-06-27T23:50:36.881913", "event_type": "round_end", "actions_count": 0}
+{"timestamp": "2026-06-27T23:50:36.882463", "event_type": "simulation_end", "platform": "twitter", "total_rounds": 2, "total_actions": 0}
+{"timestamp": "2026-06-27T23:51:16.395865", "event_type": "simulation_start", "platform": "twitter", "total_rounds": 2, "agents_count": 1}
+{"round": 0, "timestamp": "2026-06-27T23:51:16.395865", "event_type": "round_start", "simulated_hour": 0}
+{"round": 0, "timestamp": "2026-06-27T23:51:16.396609", "event_type": "round_end", "actions_count": 0}
+{"round": 1, "timestamp": "2026-06-27T23:51:16.397149", "event_type": "round_start", "simulated_hour": 0}
+{"round": 1, "timestamp": "2026-06-27T23:51:17.258017", "event_type": "round_end", "actions_count": 0}
+{"round": 2, "timestamp": "2026-06-27T23:51:17.258597", "event_type": "round_start", "simulated_hour": 0}
+{"round": 2, "timestamp": "2026-06-27T23:51:17.601760", "event_type": "round_end", "actions_count": 0}
+{"timestamp": "2026-06-27T23:51:17.601760", "event_type": "simulation_end", "platform": "twitter", "total_rounds": 2, "total_actions": 0}
+{"timestamp": "2026-06-27T23:52:57.794279", "event_type": "simulation_start", "platform": "twitter", "total_rounds": 2, "agents_count": 1}
+{"round": 0, "timestamp": "2026-06-27T23:52:57.795656", "event_type": "round_start", "simulated_hour": 0}
+{"round": 0, "timestamp": "2026-06-27T23:52:57.796361", "event_type": "round_end", "actions_count": 0}
+{"round": 1, "timestamp": "2026-06-27T23:52:57.796883", "event_type": "round_start", "simulated_hour": 0}
+{"round": 1, "timestamp": "2026-06-27T23:52:58.668782", "event_type": "round_end", "actions_count": 0}
+{"round": 2, "timestamp": "2026-06-27T23:52:58.669891", "event_type": "round_start", "simulated_hour": 0}
+{"round": 2, "timestamp": "2026-06-27T23:52:58.951435", "event_type": "round_end", "actions_count": 0}
+{"timestamp": "2026-06-27T23:52:58.951982", "event_type": "simulation_end", "platform": "twitter", "total_rounds": 2, "total_actions": 0}
+{"timestamp": "2026-06-27T23:53:43.289159", "event_type": "simulation_start", "platform": "twitter", "total_rounds": 2, "agents_count": 1}
+{"round": 0, "timestamp": "2026-06-27T23:53:43.289813", "event_type": "round_start", "simulated_hour": 0}
+{"round": 0, "timestamp": "2026-06-27T23:53:43.290318", "event_type": "round_end", "actions_count": 0}
+{"round": 1, "timestamp": "2026-06-27T23:53:43.290859", "event_type": "round_start", "simulated_hour": 0}
+{"round": 1, "timestamp": "2026-06-27T23:53:44.099399", "event_type": "round_end", "actions_count": 0}
+{"round": 2, "timestamp": "2026-06-27T23:53:44.099955", "event_type": "round_start", "simulated_hour": 0}
+{"round": 2, "timestamp": "2026-06-27T23:53:44.352703", "event_type": "round_end", "actions_count": 0}
+{"timestamp": "2026-06-27T23:53:44.352703", "event_type": "simulation_end", "platform": "twitter", "total_rounds": 2, "total_actions": 0}
+{"timestamp": "2026-06-27T23:54:14.390263", "event_type": "simulation_start", "platform": "twitter", "total_rounds": 2, "agents_count": 1}
+{"round": 0, "timestamp": "2026-06-27T23:54:14.391254", "event_type": "round_start", "simulated_hour": 0}
+{"round": 0, "timestamp": "2026-06-27T23:54:14.391761", "event_type": "round_end", "actions_count": 0}
+{"round": 1, "timestamp": "2026-06-27T23:54:14.392328", "event_type": "round_start", "simulated_hour": 0}
+{"round": 1, "timestamp": "2026-06-27T23:54:15.506537", "event_type": "round_end", "actions_count": 0}
+{"round": 2, "timestamp": "2026-06-27T23:54:15.507112", "event_type": "round_start", "simulated_hour": 0}
+{"round": 2, "timestamp": "2026-06-27T23:54:16.113005", "agent_id": 0, "agent_name": "Tech Guru", "action_type": "CREATE_POST", "action_args": {"content": "Hello everyone, I'm excited to join this platform and start discussing various topics. Who's with me?", "post_id": 1}, "result": null, "success": true}
+{"round": 2, "timestamp": "2026-06-27T23:54:16.114059", "event_type": "round_end", "actions_count": 1}
+{"timestamp": "2026-06-27T23:54:16.114059", "event_type": "simulation_end", "platform": "twitter", "total_rounds": 2, "total_actions": 1}

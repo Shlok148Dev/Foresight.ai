@@ -1,0 +1,63 @@
+{
+  "simulation_id": "sim_test_123",
+  "project_id": "proj_123",
+  "graph_id": "graph_123",
+  "simulation_requirement": "Test how AI trends propagate among tech enthusiasts.",
+  "time_config": {
+    "total_simulation_hours": 1,
+    "minutes_per_round": 30,
+    "agents_per_hour_min": 10,
+    "agents_per_hour_max": 20,
+    "off_peak_activity_multiplier": 1.0
+  },
+  "agent_configs": [
+    {
+      "agent_id": 0,
+      "entity_name": "Tech Guru",
+      "influence_weight": 0.8,
+      "activity_level": 1.0,
+      "adoption_rate": 0.5,
+      "active_hours": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23
+      ]
+    }
+  ],
+  "event_config": {
+    "event_id": "event_123",
+    "event_text": "Foresight AI launches new prediction engine.",
+    "time_released_hours": 0
+  },
+  "twitter_config": {
+    "platform": "twitter",
+    "max_posts": 10
+  },
+  "reddit_config": {
+    "platform": "reddit",
+    "max_posts": 10
+  },
+  "llm_model": "llama-3.3-70b-versatile",
+  "llm_base_url": "https://api.groq.com/openai/v1"
+}
