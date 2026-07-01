@@ -4,24 +4,24 @@ Foresight — Signal Ingestion & Retrieval API
 Week 2: Added Redis caching, batch ingestion, real NLP pipeline processing.
 """
 
-from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks, Query, status
-from pydantic import BaseModel, Field
-from sqlalchemy import select, func
-from sqlalchemy.ext.asyncio import AsyncSession
-from typing import Optional
-from datetime import datetime
 import logging
+from datetime import datetime
 
-from app.db.database import get_db
-from app.models.database import Signal, PlatformType, User
-from app.services.auth import get_current_user
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.cache.redis_cache import (
+    cache_delete_pattern,
     cache_get,
     cache_set,
-    cache_delete_pattern,
-    signal_list_key,
     signal_detail_key,
+    signal_list_key,
 )
+from app.db.database import get_db
+from app.models.database import PlatformType, Signal, User
+from app.services.auth import get_current_user
 
 logger = logging.getLogger("foresight.signals")
 router = APIRouter(prefix="/signals", tags=["signals"])
@@ -33,9 +33,9 @@ router = APIRouter(prefix="/signals", tags=["signals"])
 class SignalCreate(BaseModel):
     text: str = Field(min_length=10, max_length=2000)
     platform: PlatformType
-    author: Optional[str] = None
-    author_followers: Optional[int] = None
-    url: Optional[str] = None
+    author: str | None = None
+    author_followers: int | None = None
+    url: str | None = None
     language: str = "en"
     engagement: dict = {}
     metadata: dict = {}
@@ -45,8 +45,8 @@ class SignalOut(BaseModel):
     id: str
     text: str
     platform: str
-    author: Optional[str]
-    url: Optional[str]
+    author: str | None
+    url: str | None
     language: str
     created_at: str
 
@@ -190,7 +190,7 @@ async def batch_ingest_signals(
 async def list_signals(
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
-    platform: Optional[PlatformType] = None,
+    platform: PlatformType | None = None,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
@@ -267,14 +267,16 @@ async def get_signal(
 async def _process_signal_async(signal_id: str):
     """Background: process single signal through NLP pipeline."""
     try:
+        from uuid import UUID
+
+        from sqlalchemy import select
+
+        from app.api.websocket import manager
         from app.db.database import async_session_factory
         from app.models.database import Signal
         from app.services.detection import process_single_signal
         from app.services.nlp_processor import nlp_processor
         from app.services.search import search_service
-        from app.api.websocket import manager
-        from sqlalchemy import select
-        from uuid import UUID
 
         async with async_session_factory() as session:
             # Load signal

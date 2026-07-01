@@ -1,9 +1,10 @@
 import asyncio
 import logging
 import os
-from typing import Dict, List, Any
-from app.services.connectors.registry import ConnectorRegistry
+from typing import Any
+
 from app.services.connectors.deduplicator import deduplicator
+from app.services.connectors.registry import ConnectorRegistry
 from app.services.kafka_producer import kafka_producer
 
 logger = logging.getLogger("foresight.orchestrator")
@@ -12,7 +13,7 @@ logger = logging.getLogger("foresight.orchestrator")
 class IngestionPublisher:
     """Publishes signals to Kafka raw-signals topic."""
 
-    async def publish(self, signal: Dict[str, Any]) -> None:
+    async def publish(self, signal: dict[str, Any]) -> None:
         # Publish to Kafka
         await kafka_producer.publish("raw-signals", signal)
 
@@ -26,7 +27,7 @@ class IngestionOrchestrator:
     def __init__(self) -> None:
         self.publisher = IngestionPublisher()
         self.enabled = os.getenv("ENABLE_INGESTION", "false").lower() in ("true", "1", "yes")
-        self._tasks: List[asyncio.Task] = []
+        self._tasks: list[asyncio.Task] = []
         self._running = False
 
     async def start(self) -> None:

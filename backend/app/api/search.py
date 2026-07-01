@@ -5,17 +5,17 @@ Provides endpoints for text-based and keyword-based search
 across both raw Signals and detected Trend Clusters.
 """
 
-from fastapi import APIRouter, Depends, Query
-from sqlalchemy import select, or_
-from sqlalchemy.ext.asyncio import AsyncSession
-from pydantic import BaseModel
-from typing import Optional
 
+from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel
+from sqlalchemy import or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.api.detections import TrendOut, _trend_to_out
+from app.api.signals import SignalOut, _signal_to_out
 from app.db.database import get_db
 from app.models.database import Signal, Trend, User
 from app.services.auth import get_current_user
-from app.api.signals import _signal_to_out, SignalOut
-from app.api.detections import _trend_to_out, TrendOut
 
 router = APIRouter(prefix="/search", tags=["search"])
 
@@ -50,7 +50,7 @@ async def search_all(
     signals = signal_results.scalars().all()
 
     # Search detections (use LIKE on topic/description; cast keywords for cross-DB compat)
-    from sqlalchemy import cast, String
+    from sqlalchemy import String, cast
 
     detection_query = (
         select(Trend)

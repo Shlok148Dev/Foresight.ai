@@ -13,8 +13,7 @@ Follows Technical Bible §2.4 — Caching Layer.
 import json
 import logging
 import os
-from typing import Optional, Any
-from datetime import timedelta
+from typing import Any
 
 logger = logging.getLogger("foresight.cache")
 
@@ -85,7 +84,7 @@ async def close_redis():
 # ── Cache Operations ─────────────────────────────────────────────
 
 
-async def cache_get(key: str) -> Optional[Any]:
+async def cache_get(key: str) -> Any | None:
     """
     Get a value from cache. Returns None on miss or if Redis is unavailable.
     Automatically deserializes JSON.
@@ -168,7 +167,7 @@ async def cache_delete_pattern(pattern: str) -> int:
 
 
 def signal_list_key(
-    platform: Optional[str] = None,
+    platform: str | None = None,
     limit: int = 50,
     offset: int = 0,
 ) -> str:
@@ -186,7 +185,7 @@ def signal_detail_key(signal_id: str) -> str:
     return f"signals:detail:{signal_id}"
 
 
-def trend_list_key(stage: Optional[str] = None, limit: int = 20, offset: int = 0) -> str:
+def trend_list_key(stage: str | None = None, limit: int = 20, offset: int = 0) -> str:
     """Build cache key for trend list queries."""
     parts = ["trends:list"]
     if stage:

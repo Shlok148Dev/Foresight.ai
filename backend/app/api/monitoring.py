@@ -4,22 +4,16 @@ Foresight — Performance Monitoring & Metrics
 Prometheus metrics endpoint + middleware for request tracking.
 """
 
+import time
+
+import psutil
 from fastapi import APIRouter, Request, Response
 from prometheus_client import (
-    Counter,
-    Histogram,
-    Gauge,
-    generate_latest,
     CONTENT_TYPE_LATEST,
-)
-import time
-import psutil
-from app.monitoring.prometheus_metrics import (
-    ray_task_execution_seconds,
-    ray_task_fallback_total,
-    mirofish_queue_depth,
-    mirofish_simulation_duration_seconds,
-    mirofish_llm_calls_total,
+    Counter,
+    Gauge,
+    Histogram,
+    generate_latest,
 )
 
 router = APIRouter(tags=["monitoring"])

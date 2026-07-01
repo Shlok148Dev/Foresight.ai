@@ -1,8 +1,10 @@
-import httpx
 import logging
 import os
-from typing import List, Dict, Any
 from datetime import datetime, timezone
+from typing import Any
+
+import httpx
+
 from app.models.database import PlatformType
 from app.services.connectors.base import BaseConnector
 from app.services.connectors.registry import register_connector
@@ -26,7 +28,7 @@ class TikTokConnector(BaseConnector):
         self.client_key = os.getenv("TIKTOK_CLIENT_KEY")
         self.client_secret = os.getenv("TIKTOK_CLIENT_SECRET")
 
-    async def fetch_raw_data(self) -> List[Dict[str, Any]]:
+    async def fetch_raw_data(self) -> list[dict[str, Any]]:
         if not self.client_key or not self.client_secret:
             logger.warning(
                 "TikTok API: TIKTOK_CLIENT_KEY or TIKTOK_CLIENT_SECRET is missing. Skipping real fetch."
@@ -62,7 +64,7 @@ class TikTokConnector(BaseConnector):
             logger.warning(f"TikTok: API request failed: {e}")
             return []
 
-    def normalize(self, raw_item: Dict[str, Any]) -> Dict[str, Any]:
+    def normalize(self, raw_item: dict[str, Any]) -> dict[str, Any]:
         created_at_i = raw_item.get("create_time")
         created_at = (
             datetime.fromtimestamp(created_at_i, tz=timezone.utc)

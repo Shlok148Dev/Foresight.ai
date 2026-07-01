@@ -2,8 +2,9 @@ import abc
 import asyncio
 import logging
 import time
-from typing import Any, Dict, List, Optional
 from datetime import datetime, timezone
+from typing import Any
+
 from app.models.database import PlatformType
 
 logger = logging.getLogger("foresight.connectors")
@@ -39,7 +40,7 @@ class BaseConnector(abc.ABC):
 
         self.failure_count = 0
         self.circuit_open_until = 0.0
-        self.state_cursor: Optional[str] = None  # holds 'since' timestamp, offset, or page id
+        self.state_cursor: str | None = None  # holds 'since' timestamp, offset, or page id
 
     def _get_env_float(self, key: str, default: float) -> float:
         import os
@@ -64,7 +65,7 @@ class BaseConnector(abc.ABC):
         return default
 
     @abc.abstractmethod
-    async def fetch_raw_data(self) -> List[Dict[str, Any]]:
+    async def fetch_raw_data(self) -> list[dict[str, Any]]:
         """
         Fetches raw content from the platform API since the last cursor/state.
         Must respect cursor/since pattern and raise exceptions on transient errors.
@@ -72,7 +73,7 @@ class BaseConnector(abc.ABC):
         pass
 
     @abc.abstractmethod
-    def normalize(self, raw_item: Dict[str, Any]) -> Dict[str, Any]:
+    def normalize(self, raw_item: dict[str, Any]) -> dict[str, Any]:
         """
         Normalizes a platform-specific API item into the standard signal shape:
         {
@@ -103,7 +104,7 @@ class BaseConnector(abc.ABC):
             )
             self.failure_count = 0
 
-    async def execute_cycle(self, deduplicator: Any, publisher: Any) -> Dict[str, Any]:
+    async def execute_cycle(self, deduplicator: Any, publisher: Any) -> dict[str, Any]:
         """
         Executes a single polling cycle:
         1. Check circuit breaker.

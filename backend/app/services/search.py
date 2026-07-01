@@ -4,7 +4,6 @@ Foresight — Elasticsearch Integration
 Phase 2E: Indexing and searching signals using Elasticsearch.
 """
 
-from typing import List, Dict, Optional
 import os
 
 try:
@@ -23,7 +22,7 @@ class SearchService:
         else:
             self.es = None
 
-    def index_signal(self, signal: Dict) -> None:
+    def index_signal(self, signal: dict) -> None:
         """Index signal in Elasticsearch."""
         if not self.es:
             return
@@ -44,7 +43,7 @@ class SearchService:
         except Exception as e:
             print(f"Failed to index in ES: {e}")
 
-    def search_signals(self, query: str, filters: Optional[Dict] = None) -> List[Dict]:
+    def search_signals(self, query: str, filters: dict | None = None) -> list[dict]:
         """Search signals with filters."""
         if not self.es:
             return []

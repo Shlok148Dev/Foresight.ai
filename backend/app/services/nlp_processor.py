@@ -8,7 +8,6 @@ Extracts entities, keywords, sentiment, and categories from text.
 import hashlib
 import re
 from datetime import datetime, timedelta
-from typing import Dict, List, Optional
 
 import spacy
 
@@ -24,10 +23,10 @@ except OSError:
 
 class SignalProcessor:
     def __init__(self):
-        self.processed_signals: Dict[str, datetime] = {}
+        self.processed_signals: dict[str, datetime] = {}
         self.deduplication_window = timedelta(hours=1)
 
-    def process_signal(self, text: str, platform: str) -> Optional[Dict]:
+    def process_signal(self, text: str, platform: str) -> dict | None:
         """Process signal through NLP pipeline."""
         # Normalize text
         normalized = self._normalize_text(text)
@@ -118,7 +117,7 @@ class SignalProcessor:
         else:
             return "neutral"
 
-    def _classify_category(self, keywords: List[str], entities: List[str]) -> str:
+    def _classify_category(self, keywords: list[str], entities: list[str]) -> str:
         """Classify signal category based on predefined terms."""
         categories = {
             "tech": [

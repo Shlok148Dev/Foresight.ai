@@ -1,8 +1,10 @@
-import httpx
 import logging
 import time
-from typing import List, Dict, Any
 from datetime import datetime, timezone
+from typing import Any
+
+import httpx
+
 from app.models.database import PlatformType
 from app.services.connectors.base import BaseConnector
 from app.services.connectors.registry import register_connector
@@ -23,7 +25,7 @@ class HackerNewsConnector(BaseConnector):
         self.state_cursor = str(int(time.time() - 3600))
         self.limit = self._get_env_int("LIMIT", 20)
 
-    async def fetch_raw_data(self) -> List[Dict[str, Any]]:
+    async def fetch_raw_data(self) -> list[dict[str, Any]]:
         url = f"https://hn.algolia.com/api/v1/search_by_date?tags=story&numericFilters=created_at_i>{self.state_cursor}&hitsPerPage={self.limit}"
         logger.info(f"HN: Fetching stories since timestamp {self.state_cursor}")
 
@@ -41,7 +43,7 @@ class HackerNewsConnector(BaseConnector):
 
             return hits
 
-    def normalize(self, raw_item: Dict[str, Any]) -> Dict[str, Any]:
+    def normalize(self, raw_item: dict[str, Any]) -> dict[str, Any]:
         created_at_i = raw_item.get("created_at_i")
         created_at = (
             datetime.fromtimestamp(created_at_i, tz=timezone.utc)

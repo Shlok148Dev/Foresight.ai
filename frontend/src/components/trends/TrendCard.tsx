@@ -241,15 +241,22 @@ export default function TrendCard({ trend, index }: TrendCardProps) {
 
           {/* GNN Propagation Path Section */}
           <div className="space-y-1.5">
-            <h4 className="font-bold text-[var(--color-accent-primary)] uppercase tracking-wider text-[10px]">
-              🧬 GNN Propagation & Influence
+            <h4 className="font-bold text-[var(--color-accent-primary)] uppercase tracking-wider text-[10px] flex items-center justify-between">
+              <span>🧬 GNN Propagation & Influence</span>
+              {trend.propagationData?.algorithm === 'pagerank-fallback' && (
+                <span className="text-[8px] bg-amber-500/10 border border-amber-500/20 text-amber-400 px-1.5 py-0.2 rounded font-mono uppercase font-semibold">
+                  PageRank Fallback
+                </span>
+              )}
             </h4>
             {trend.propagationData && trend.propagationData.nodes.length > 0 ? (
               <div className="space-y-2 bg-[var(--color-bg-elevated)] p-2.5 rounded-lg border border-[var(--color-border)]">
                 {/* Node Influence List */}
                 <div className="space-y-1">
                   <div className="text-[9px] text-[var(--color-text-secondary)] uppercase font-semibold">
-                    Community Influence Scoring (GraphSAGE):
+                    {trend.propagationData?.algorithm === 'pagerank-fallback'
+                      ? 'Community Influence Scoring (PageRank Fallback):'
+                      : 'Community Influence Scoring (GraphSAGE):'}
                   </div>
                   <div className="max-h-24 overflow-y-auto space-y-1 pr-1">
                     {trend.propagationData.nodes.map((node: any) => {

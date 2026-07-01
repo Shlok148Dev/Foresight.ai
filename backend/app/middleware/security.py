@@ -4,12 +4,12 @@ Foresight — Security Hardening Middleware
 Phase 1C: Security headers, account lockout, token blacklist.
 """
 
-from fastapi import Request, Response
-from starlette.middleware.base import BaseHTTPMiddleware
-from starlette.responses import JSONResponse
 import time
 from collections import defaultdict
 from threading import Lock
+
+from fastapi import Request, Response
+from starlette.middleware.base import BaseHTTPMiddleware
 
 # ── In-memory account lockout store ──────────────────────────────
 _failed_attempts: dict[str, list[float]] = defaultdict(list)

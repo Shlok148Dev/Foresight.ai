@@ -1,23 +1,28 @@
 import logging
 import math
+import time
 from typing import Any
 from uuid import UUID
 
 import networkx as nx
 import numpy as np
-import torch
-import torch.nn.functional as F
-from sqlalchemy import select
-from torch_geometric.nn import SAGEConv
-
-from app.db.database import async_session_factory
-from app.models.database import Propagation, Signal
-from app.services.ray_config import init_ray
 import ray
-import time
-from app.monitoring.prometheus_metrics import ray_task_execution_seconds, ray_task_fallback_total
+from sqlalchemy import select
 
 logger = logging.getLogger("foresight.propagation")
+
+GNN_AVAILABLE = True
+try:
+    import torch
+    import torch.nn.functional as F
+    from torch_geometric.nn import SAGEConv
+except (ImportError, OSError) as e:
+    logger.warning(f"PyTorch Geometric is not available. Using PageRank fallback for propagation GNN. Details: {e}")
+    GNN_AVAILABLE = False
+from app.db.database import async_session_factory
+from app.models.database import Propagation, Signal
+from app.monitoring.prometheus_metrics import ray_task_execution_seconds, ray_task_fallback_total
+from app.services.ray_config import init_ray
 
 
 def get_community_id(sig: Any) -> tuple[str, str]:
@@ -112,18 +117,21 @@ def build_propagation_graph(signals: list[Any]) -> dict[str, Any]:
 
 
 # GraphSAGE Model Definition in PyTorch Geometric
-class GraphSAGEModel(torch.nn.Module):
-    def __init__(self, in_channels: int, out_channels: int):
-        super().__init__()
-        # Mean aggregation GraphSAGE convolutions
-        self.conv1 = SAGEConv(in_channels, 8, aggr="mean")
-        self.conv2 = SAGEConv(8, out_channels, aggr="mean")
+if GNN_AVAILABLE:
+    class GraphSAGEModel(torch.nn.Module):
+        def __init__(self, in_channels: int, out_channels: int):
+            super().__init__()
+            # Mean aggregation GraphSAGE convolutions
+            self.conv1 = SAGEConv(in_channels, 8, aggr="mean")
+            self.conv2 = SAGEConv(8, out_channels, aggr="mean")
 
-    def forward(self, x, edge_index):
-        x = self.conv1(x, edge_index)
-        x = F.relu(x)
-        x = self.conv2(x, edge_index)
-        return torch.sigmoid(x)  # Map to [0, 1] as influence score
+        def forward(self, x, edge_index):
+            x = self.conv1(x, edge_index)
+            x = F.relu(x)
+            x = self.conv2(x, edge_index)
+            return torch.sigmoid(x)  # Map to [0, 1] as influence score
+else:
+    GraphSAGEModel = None
 
 
 def analyze_influence_and_critical_path(graph_data: dict[str, Any]) -> dict[str, Any]:
@@ -137,60 +145,89 @@ def analyze_influence_and_critical_path(graph_data: dict[str, Any]) -> dict[str,
     if not nodes:
         return graph_data
 
-    # Map node IDs to indices
-    node_id_to_idx = {node["id"]: idx for idx, node in enumerate(nodes)}
+    if GNN_AVAILABLE:
+        # Map node IDs to indices
+        node_id_to_idx = {node["id"]: idx for idx, node in enumerate(nodes)}
 
-    # Build PyG Data object
-    # Node features: [volume, first_seen_hours]
-    x_data = []
-    for node in nodes:
-        x_data.append([float(node["volume"]), float(node["first_seen_hours"])])
-    x = torch.tensor(x_data, dtype=torch.float)
+        # Build PyG Data object
+        # Node features: [volume, first_seen_hours]
+        x_data = []
+        for node in nodes:
+            x_data.append([float(node["volume"]), float(node["first_seen_hours"])])
+        x = torch.tensor(x_data, dtype=torch.float)
 
-    # Normalize node features to range [0, 1] to prevent sigmoid saturation in forward pass
-    x_norm = x.clone()
-    max_vol = x_norm[:, 0].max()
-    max_time = x_norm[:, 1].max()
+        # Normalize node features to range [0, 1] to prevent sigmoid saturation in forward pass
+        x_norm = x.clone()
+        max_vol = x_norm[:, 0].max()
+        max_time = x_norm[:, 1].max()
 
-    x_norm[:, 0] = x_norm[:, 0] / (max_vol + 1e-5)
-    if max_time > 0:
-        x_norm[:, 1] = x_norm[:, 1] / (max_time + 1e-5)
+        x_norm[:, 0] = x_norm[:, 0] / (max_vol + 1e-5)
+        if max_time > 0:
+            x_norm[:, 1] = x_norm[:, 1] / (max_time + 1e-5)
 
-    # Edge index
-    edge_index_data = []
-    for edge in edges:
-        s_idx = node_id_to_idx[edge["source"]]
-        t_idx = node_id_to_idx[edge["target"]]
-        edge_index_data.append([s_idx, t_idx])
+        # Edge index
+        edge_index_data = []
+        for edge in edges:
+            s_idx = node_id_to_idx[edge["source"]]
+            t_idx = node_id_to_idx[edge["target"]]
+            edge_index_data.append([s_idx, t_idx])
 
-    if edge_index_data:
-        edge_index = torch.tensor(edge_index_data, dtype=torch.long).t().contiguous()
+        if edge_index_data:
+            edge_index = torch.tensor(edge_index_data, dtype=torch.long).t().contiguous()
+        else:
+            edge_index = torch.empty((2, 0), dtype=torch.long)
+
+        # Fit GraphSAGE (self-supervised optimization loop to predict normalized volume from neighborhood)
+        model = GraphSAGEModel(in_channels=2, out_channels=1)
+
+        # Target is normalized node volume
+        target = x[:, 0:1] / (max_vol + 1e-5)
+        optimizer = torch.optim.Adam(model.parameters(), lr=0.02)
+
+        model.train()
+        for _ in range(25):
+            optimizer.zero_grad()
+            out = model(x_norm, edge_index)
+            loss = F.mse_loss(out, target)
+            loss.backward()
+            optimizer.step()
+
+        model.eval()
+        with torch.no_grad():
+            influence_t = model(x_norm, edge_index)
+            influence_scores = influence_t.flatten().tolist()
+
+        # Assign influence scores to nodes
+        for idx, node in enumerate(nodes):
+            node["influence"] = round(float(influence_scores[idx]), 3)
+
+        graph_data["algorithm"] = "graphsage"
     else:
-        edge_index = torch.empty((2, 0), dtype=torch.long)
+        # Fallback to classical PageRank
+        G_fallback = nx.DiGraph()
+        for node in nodes:
+            G_fallback.add_node(node["id"])
+        for edge in edges:
+            G_fallback.add_edge(edge["source"], edge["target"], weight=edge["weight"])
 
-    # Fit GraphSAGE (self-supervised optimization loop to predict normalized volume from neighborhood)
-    model = GraphSAGEModel(in_channels=2, out_channels=1)
+        if edges:
+            try:
+                pagerank_scores = nx.pagerank(G_fallback, alpha=0.85, weight="weight")
+            except Exception as e:
+                logger.warning(f"PageRank computation failed: {e}. Falling back to uniform.")
+                pagerank_scores = {n["id"]: 1.0 for n in nodes}
+        else:
+            pagerank_scores = {n["id"]: 1.0 for n in nodes}
 
-    # Target is normalized node volume
-    target = x[:, 0:1] / (max_vol + 1e-5)
-    optimizer = torch.optim.Adam(model.parameters(), lr=0.02)
+        max_pr = max(pagerank_scores.values()) if pagerank_scores else 1.0
+        if max_pr == 0:
+            max_pr = 1.0
+        for node in nodes:
+            pr_val = pagerank_scores.get(node["id"], 0.0)
+            # Normalize to [0.1, 1.0] range
+            node["influence"] = round(0.1 + 0.9 * (pr_val / max_pr), 3)
 
-    model.train()
-    for _ in range(25):
-        optimizer.zero_grad()
-        out = model(x_norm, edge_index)
-        loss = F.mse_loss(out, target)
-        loss.backward()
-        optimizer.step()
-
-    model.eval()
-    with torch.no_grad():
-        influence_t = model(x_norm, edge_index)
-        influence_scores = influence_t.flatten().tolist()
-
-    # Assign influence scores to nodes
-    for idx, node in enumerate(nodes):
-        node["influence"] = round(float(influence_scores[idx]), 3)
+        graph_data["algorithm"] = "pagerank-fallback"
 
     # If we have edges, compute critical path using Dijkstra
     if edges:
@@ -252,7 +289,7 @@ def analyze_influence_and_critical_path(graph_data: dict[str, Any]) -> dict[str,
             for edge in edges:
                 edge["is_critical"] = False
 
-    return {"nodes": nodes, "edges": edges}
+    return {"nodes": nodes, "edges": edges, "algorithm": graph_data.get("algorithm", "graphsage")}
 
 
 async def save_propagation_graph(trend_id: str, graph_data: dict[str, Any], session) -> None:
@@ -280,6 +317,7 @@ async def save_propagation_graph(trend_id: str, graph_data: dict[str, Any], sess
         virality_coefficient=round(virality, 2),
         decay_probability=0.15,
         mainstream_eta_hours=24.0,
+        algorithm=graph_data.get("algorithm", "graphsage"),
     )
     session.add(p_rec)
     await session.commit()
@@ -314,7 +352,9 @@ async def run_propagation_pipeline(trend_id: str) -> dict[str, Any]:
                 ready_refs, remaining_refs = ray.wait([ref], timeout=15.0)
                 if ready_refs:
                     graph_data = ray.get(ref)
-                    ray_task_execution_seconds.labels(model_name="graphsage", execution_type="ray").observe(time.time() - start_time)
+                    ray_task_execution_seconds.labels(
+                        model_name="graphsage", execution_type="ray"
+                    ).observe(time.time() - start_time)
                 else:
                     logger.warning(
                         "Propagation: GraphSAGE task timed out on Ray. Falling back to in-process execution."
@@ -322,7 +362,9 @@ async def run_propagation_pipeline(trend_id: str) -> dict[str, Any]:
                     ray_task_fallback_total.labels(model_name="graphsage").inc()
                     fb_start = time.time()
                     graph_data = analyze_influence_and_critical_path(graph_data)
-                    ray_task_execution_seconds.labels(model_name="graphsage", execution_type="in_process").observe(time.time() - fb_start)
+                    ray_task_execution_seconds.labels(
+                        model_name="graphsage", execution_type="in_process"
+                    ).observe(time.time() - fb_start)
             except Exception as e:
                 logger.warning(
                     f"Propagation: GraphSAGE on Ray failed: {e}. Falling back to in-process execution."
@@ -330,14 +372,18 @@ async def run_propagation_pipeline(trend_id: str) -> dict[str, Any]:
                 ray_task_fallback_total.labels(model_name="graphsage").inc()
                 fb_start = time.time()
                 graph_data = analyze_influence_and_critical_path(graph_data)
-                ray_task_execution_seconds.labels(model_name="graphsage", execution_type="in_process").observe(time.time() - fb_start)
+                ray_task_execution_seconds.labels(
+                    model_name="graphsage", execution_type="in_process"
+                ).observe(time.time() - fb_start)
         else:
             logger.info(
                 f"Propagation: Ray not available. Running GraphSAGE in-process for trend {trend_id}"
             )
             start_time = time.time()
             graph_data = analyze_influence_and_critical_path(graph_data)
-            ray_task_execution_seconds.labels(model_name="graphsage", execution_type="in_process").observe(time.time() - start_time)
+            ray_task_execution_seconds.labels(
+                model_name="graphsage", execution_type="in_process"
+            ).observe(time.time() - start_time)
 
         # 3. Save
         await save_propagation_graph(trend_id, graph_data, session)

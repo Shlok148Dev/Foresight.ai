@@ -4,14 +4,13 @@ Foresight — LLM Orchestration
 Phase 2B: LangChain + LangGraph integration for trend analysis via Groq.
 """
 
-import os
-from typing import Dict, List, Optional
 import json
+import os
 
 # Attempt to import LangChain elements safely
 try:
-    from langchain.prompts import PromptTemplate
     from langchain.chains import LLMChain
+    from langchain.prompts import PromptTemplate
 
     # Fallback to standard HTTP requests if Groq wrapper isn't installed perfectly
     HAS_LANGCHAIN = True
@@ -27,7 +26,7 @@ class TrendAnalyzer:
         self.model = "mixtral-8x7b-32768"
         self.base_url = "https://api.groq.com/openai/v1/chat/completions"
 
-    async def analyze_trend(self, signal: Dict) -> Dict:
+    async def analyze_trend(self, signal: dict) -> dict:
         """Analyze trend using Groq API and LLM logic."""
         if not self.api_key:
             # Fallback mock for testing if no key is present
@@ -69,7 +68,7 @@ class TrendAnalyzer:
             print(f"Error calling Groq API: {e}")
             return self._mock_result(signal)
 
-    def _mock_result(self, signal: Dict) -> Dict:
+    def _mock_result(self, signal: dict) -> dict:
         """Mock LLM result for testing/fallback."""
         return {
             "trend_name": (

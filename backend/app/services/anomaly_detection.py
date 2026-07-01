@@ -1,15 +1,15 @@
 import logging
+from datetime import datetime, timezone
+from uuid import UUID
+
 import numpy as np
 import pandas as pd
-from typing import Dict, Any, List, Optional
-from uuid import UUID
-from datetime import datetime, timezone
 from sqlalchemy.future import select
 
-from app.db.database import async_session_factory
-from app.models.database import Signal, Trend, Anomaly
-from app.services.kafka_producer import kafka_producer
 from app.api.websocket import manager
+from app.db.database import async_session_factory
+from app.models.database import Anomaly, Signal, Trend
+from app.services.kafka_producer import kafka_producer
 
 logger = logging.getLogger("foresight.anomaly_detection")
 
@@ -36,7 +36,7 @@ def extract_time_series_features(y: np.ndarray) -> np.ndarray:
     return np.array(features)
 
 
-async def detect_anomalies_for_trend(trend_id: str, session=None) -> Optional[Anomaly]:
+async def detect_anomalies_for_trend(trend_id: str, session=None) -> Anomaly | None:
     """
     Runs PyOD anomaly detection ensemble (IsolationForest, KNN, LOF) over the
     trend's daily signal count time series.

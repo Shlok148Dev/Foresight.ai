@@ -1,34 +1,34 @@
-from typing import Dict, Type, List
+
 from app.services.connectors.base import BaseConnector
 
 
 class ConnectorRegistry:
     """Registry pattern to track, self-register, and discover connectors."""
 
-    _registry: Dict[str, Type[BaseConnector]] = {}
+    _registry: dict[str, type[BaseConnector]] = {}
 
     @classmethod
     def register(cls, name: str):
         """Decorator to register a connector class by name."""
 
-        def decorator(subclass: Type[BaseConnector]):
+        def decorator(subclass: type[BaseConnector]):
             cls._registry[name] = subclass
             return subclass
 
         return decorator
 
     @classmethod
-    def get_connector_class(cls, name: str) -> Type[BaseConnector]:
+    def get_connector_class(cls, name: str) -> type[BaseConnector]:
         """Gets a connector class by name."""
         return cls._registry[name]
 
     @classmethod
-    def get_all_connectors(cls) -> Dict[str, Type[BaseConnector]]:
+    def get_all_connectors(cls) -> dict[str, type[BaseConnector]]:
         """Returns all registered connectors."""
         return cls._registry
 
     @classmethod
-    def create_instances(cls) -> List[BaseConnector]:
+    def create_instances(cls) -> list[BaseConnector]:
         """Creates instances of all registered connectors."""
         instances = []
         for name, connector_cls in cls._registry.items():

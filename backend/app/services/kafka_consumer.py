@@ -1,18 +1,19 @@
-import os
+import asyncio
 import json
 import logging
-import asyncio
+import os
 import time
 from abc import ABC, abstractmethod
-from typing import Any, Dict
-from aiokafka import AIOKafkaConsumer
-from sqlalchemy.future import select
+from typing import Any
 from uuid import UUID
 
+from aiokafka import AIOKafkaConsumer
+from sqlalchemy.future import select
+
 from app.db.database import async_session_factory
-from app.models.database import Signal, FailedSignal
-from app.services.nlp_processor import nlp_processor
+from app.models.database import FailedSignal, Signal
 from app.services.embeddings import embedding_service, faiss_index_service
+from app.services.nlp_processor import nlp_processor
 
 logger = logging.getLogger("foresight.kafka_consumer")
 

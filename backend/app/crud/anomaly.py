@@ -1,8 +1,10 @@
-from sqlalchemy.ext.asyncio import AsyncSession
+import uuid
+
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.models.database import Anomaly
 from app.schemas.anomaly import AnomalyCreate
-import uuid
 
 
 async def create_anomaly(db: AsyncSession, data: AnomalyCreate) -> Anomaly:

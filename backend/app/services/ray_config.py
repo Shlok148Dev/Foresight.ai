@@ -1,6 +1,7 @@
-import ray
-import os
 import logging
+import os
+
+import ray
 
 logger = logging.getLogger("foresight.ray")
 

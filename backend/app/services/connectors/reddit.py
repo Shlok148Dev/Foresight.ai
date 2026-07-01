@@ -1,9 +1,11 @@
-import httpx
 import logging
 import os
 import time
-from typing import List, Dict, Any
 from datetime import datetime, timezone
+from typing import Any
+
+import httpx
+
 from app.models.database import PlatformType
 from app.services.connectors.base import BaseConnector
 from app.services.connectors.registry import register_connector
@@ -28,13 +30,13 @@ class RedditConnector(BaseConnector):
         self.client_secret = os.getenv("REDDIT_CLIENT_SECRET")
         self.state_cursor = str(int(time.time() - 3600))  # Created UTC timestamp cursor
 
-    def _get_env_list(self, key: str, default: List[str]) -> List[str]:
+    def _get_env_list(self, key: str, default: list[str]) -> list[str]:
         val = os.getenv(f"REDDIT_{key}")
         if val:
             return [s.strip() for s in val.split(",")]
         return default
 
-    async def fetch_raw_data(self) -> List[Dict[str, Any]]:
+    async def fetch_raw_data(self) -> list[dict[str, Any]]:
         results = []
         user_agent = "ForesightTrendIntelligence/0.3.0 (by /u/shlok148)"
 
@@ -53,7 +55,7 @@ class RedditConnector(BaseConnector):
 
         return results
 
-    async def _fetch_via_oauth(self, user_agent: str) -> List[Dict[str, Any]]:
+    async def _fetch_via_oauth(self, user_agent: str) -> list[dict[str, Any]]:
         # Fetch using client credentials token
         async with httpx.AsyncClient(timeout=10.0) as client:
             token_response = await client.post(
@@ -77,7 +79,7 @@ class RedditConnector(BaseConnector):
                     posts.append(child.get("data", {}))
             return posts
 
-    async def _fetch_via_public_feeds(self, user_agent: str) -> List[Dict[str, Any]]:
+    async def _fetch_via_public_feeds(self, user_agent: str) -> list[dict[str, Any]]:
         posts = []
         async with httpx.AsyncClient(timeout=10.0) as client:
             headers = {"User-Agent": user_agent}
@@ -100,7 +102,7 @@ class RedditConnector(BaseConnector):
                     logger.warning(f"Reddit public fetch failed for r/{sub}: {e}")
         return posts
 
-    def normalize(self, raw_item: Dict[str, Any]) -> Dict[str, Any]:
+    def normalize(self, raw_item: dict[str, Any]) -> dict[str, Any]:
         created_utc = raw_item.get("created_utc")
         created_at = (
             datetime.fromtimestamp(created_utc, tz=timezone.utc)

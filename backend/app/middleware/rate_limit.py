@@ -8,12 +8,11 @@ Follows Technical Bible §2.3 — Rate Limiting specification.
 Defaults: 100 requests/minute for free users, 500 for pro+.
 """
 
-import time
 import logging
 import os
-from typing import Optional
+import time
 
-from fastapi import Request, HTTPException, status
+from fastapi import Request, status
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse
 

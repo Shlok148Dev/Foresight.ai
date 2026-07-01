@@ -5,25 +5,24 @@ CRUD endpoints for trend analysis + pipeline trigger.
 Follows Technical Bible §4.2 — Detection Endpoints.
 """
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status, BackgroundTasks
-from pydantic import BaseModel, Field
-from sqlalchemy import select, func
-from sqlalchemy.ext.asyncio import AsyncSession
-from typing import Optional
-from datetime import datetime
 import logging
 
-from app.db.database import get_db
-from app.models.database import Trend, SpreadStage, User, Forecast
-from app.services.auth import get_current_user
-from app.schemas.anomaly import AnomalyResponse
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
+from pydantic import BaseModel
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.cache.redis_cache import (
+    cache_delete_pattern,
     cache_get,
     cache_set,
-    cache_delete_pattern,
-    trend_list_key,
     trend_detail_key,
+    trend_list_key,
 )
+from app.db.database import get_db
+from app.models.database import Forecast, SpreadStage, Trend, User
+from app.schemas.anomaly import AnomalyResponse
+from app.services.auth import get_current_user
 
 logger = logging.getLogger("foresight.api.trends")
 router = APIRouter(prefix="/trends", tags=["trends"])
@@ -35,17 +34,17 @@ router = APIRouter(prefix="/trends", tags=["trends"])
 class TrendOut(BaseModel):
     id: str
     topic: str
-    description: Optional[str]
+    description: str | None
     stage: str
     confidence: float
     signal_count: int
     velocity: float
     platforms: list[str]
     keywords: list[str]
-    action_prompt: Optional[str]
+    action_prompt: str | None
     first_seen: str
     last_updated: str
-    metadata: Optional[dict] = None
+    metadata: dict | None = None
 
     class Config:
         from_attributes = True
@@ -93,8 +92,8 @@ def _trend_to_out(d: Trend) -> TrendOut:
 async def list_trends(
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
-    stage: Optional[SpreadStage] = None,
-    min_confidence: Optional[float] = Query(default=None, ge=0.0, le=1.0),
+    stage: SpreadStage | None = None,
+    min_confidence: float | None = Query(default=None, ge=0.0, le=1.0),
     sort_by: str = Query(
         default="confidence", pattern="^(confidence|velocity|signal_count|first_seen)$"
     ),
@@ -239,6 +238,7 @@ async def get_detection_anomalies(
 ):
     """Get all anomalies associated with a specific detection/trend."""
     from uuid import UUID
+
     from app.crud.anomaly import get_anomalies_for_trend
     from app.schemas.anomaly import AnomalyResponse
 
@@ -337,6 +337,7 @@ async def get_trend_propagation(
 ):
     """Get influence propagation graph structure."""
     from uuid import UUID
+
     from app.models.database import Propagation
 
     try:
@@ -370,6 +371,7 @@ async def get_trend_propagation(
         "virality_coefficient": prop.virality_coefficient,
         "decay_probability": prop.decay_probability,
         "mainstream_eta_hours": prop.mainstream_eta_hours,
+        "algorithm": prop.algorithm or "graphsage",
     }
 
 
@@ -381,6 +383,7 @@ async def get_trend_anomalies(
 ):
     """Get detected anomalies for a trend."""
     from uuid import UUID
+
     from app.models.database import Anomaly
 
     try:
@@ -426,20 +429,21 @@ async def get_trend_comparison(
 ):
     """Get side-by-side comparison of empirical and simulated predictions."""
     from uuid import UUID
-    from app.models.database import Propagation, Forecast
+
+    from app.models.database import Forecast, Propagation
     from app.services.mirofish_integration import mirofish_simulator
-    
+
     try:
         uid = UUID(id)
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid trend ID format")
-        
+
     # Verify trend exists
     trend_result = await db.execute(select(Trend).where(Trend.id == uid))
     trend = trend_result.scalar_one_or_none()
     if not trend:
         raise HTTPException(status_code=404, detail="Trend not found")
-        
+
     # 1. Fetch Empirical Ensemble (Prophet Forecasts)
     forecast_result = await db.execute(
         select(Forecast)
@@ -447,7 +451,7 @@ async def get_trend_comparison(
         .order_by(Forecast.forecast_date.asc())
     )
     forecasts = forecast_result.scalars().all()
-    
+
     empirical_data = {
         "status": "success" if forecasts else "insufficient_data",
         "predictions": [
@@ -459,30 +463,30 @@ async def get_trend_comparison(
                 "confidence_upper": f.confidence_upper,
             }
             for f in forecasts
-        ]
+        ],
     }
-    
+
     # 2. Fetch or Run Simulated Social Reaction (MiroFish)
     prop_result = await db.execute(select(Propagation).where(Propagation.trend_id == uid))
     prop = prop_result.scalars().all()
-    
+
     # Filter or find a MiroFish record
     mirofish_prop = None
     for p in prop:
         if p.simulation_data and "twitter_actions" in p.simulation_data:
             mirofish_prop = p
             break
-            
+
     if not mirofish_prop:
         # Trigger MiroFish simulation dynamically
         signal_dict = {
             "id": str(trend.id),
             "text": trend.description or trend.topic,
             "keywords": trend.keywords or [],
-            "confidence": int((trend.confidence or 0.5) * 100)
+            "confidence": int((trend.confidence or 0.5) * 100),
         }
         sim_res = mirofish_simulator.simulate_trend_spread(signal_dict)
-        
+
         # Save to DB
         mirofish_prop = Propagation(
             trend_id=uid,
@@ -492,13 +496,13 @@ async def get_trend_comparison(
             decay_probability=sim_res.get("decay_probability", 0.0),
             mainstream_eta_hours=sim_res.get("mainstream_eta_hours", 0.0),
             spread_path=sim_res,
-            simulation_data=sim_res
+            simulation_data=sim_res,
         )
         db.add(mirofish_prop)
         await db.commit()
     else:
         sim_res = mirofish_prop.simulation_data
-        
+
     simulated_data = {
         "status": "success",
         "virality_coefficient": mirofish_prop.virality_coefficient,
@@ -506,9 +510,9 @@ async def get_trend_comparison(
         "mainstream_eta_hours": mirofish_prop.mainstream_eta_hours,
         "twitter_actions": sim_res.get("twitter_actions", []),
         "reddit_actions": sim_res.get("reddit_actions", []),
-        "timeline": sim_res.get("timeline", [])
+        "timeline": sim_res.get("timeline", []),
     }
-    
+
     # Determine directional agreement
     if empirical_data["status"] == "insufficient_data":
         directional_agreement = "not_directly_comparable"
@@ -516,12 +520,12 @@ async def get_trend_comparison(
         # If we have both, check agreement
         # (e.g. check if simulated virality is high and empirical forecast shows positive trend)
         directional_agreement = "aligned"  # Default placeholder for when both exist
-        
+
     return {
         "status": "success",
         "trend_id": id,
         "topic": trend.topic,
         "directional_agreement": directional_agreement,
         "empirical_ensemble": empirical_data,
-        "simulated_social_reaction": simulated_data
+        "simulated_social_reaction": simulated_data,
     }

@@ -11,15 +11,16 @@ Connection: Uses Supabase's Supavisor connection pooler (port 6543)
 for efficient connection management on the free tier.
 """
 
+import logging
+import os
+from collections.abc import AsyncGenerator
+
 from sqlalchemy.ext.asyncio import (
     AsyncSession,
     async_sessionmaker,
     create_async_engine,
 )
 from sqlalchemy.orm import DeclarativeBase
-from typing import AsyncGenerator, Optional
-import os
-import logging
 
 logger = logging.getLogger("foresight.db")
 
@@ -97,7 +98,7 @@ def get_supabase():
 
         if url and key:
             try:
-                from supabase import create_client, Client
+                from supabase import Client, create_client
 
                 _supabase_client = create_client(url, key)
                 logger.info("Supabase client initialized successfully")

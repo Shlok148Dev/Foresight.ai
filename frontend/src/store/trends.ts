@@ -12,7 +12,7 @@ export interface Trend {
   signal_count: number
   first_seen: string
   description?: string
-  propagationData?: { nodes: any[]; edges: any[] }
+  propagationData?: { nodes: any[]; edges: any[]; algorithm?: string }
   anomaliesData?: any[]
   comparisonData?: any
 }

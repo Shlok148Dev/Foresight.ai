@@ -5,8 +5,10 @@ Phase 2C: Embeddings using sentence-transformers and FAISS index lookup, with pg
 """
 
 import logging
-from typing import List, Dict, Tuple, Any
+from typing import Any
+
 import numpy as np
+
 from app.db.database import async_session_factory
 
 logger = logging.getLogger("foresight.embeddings")
@@ -42,7 +44,7 @@ class EmbeddingService:
                 logger.error(f"Failed to load SentenceTransformer model: {e}")
                 self.model = None
 
-    def generate_embedding(self, text: str) -> List[float]:
+    def generate_embedding(self, text: str) -> list[float]:
         """
         Generate embedding for the given text.
         Uses sentence-transformers if available, otherwise falls back to deterministic hash-based embedding.
@@ -63,16 +65,16 @@ class EmbeddingService:
 
         hash_vals = []
         for i in range(384):
-            h = hashlib.sha256(f"{text}_{i}".encode("utf-8")).hexdigest()
+            h = hashlib.sha256(f"{text}_{i}".encode()).hexdigest()
             val = (int(h[:8], 16) / 4294967295.0) * 2.0 - 1.0  # normalize to [-1.0, 1.0]
             hash_vals.append(val)
         return hash_vals
 
-    def embed_signal(self, text: str) -> List[float]:
+    def embed_signal(self, text: str) -> list[float]:
         """Generate embedding for signal (backward compatibility)."""
         return self.generate_embedding(text)
 
-    def find_similar_signals(self, embedding: Any, top_k: int = 10) -> List[Dict]:
+    def find_similar_signals(self, embedding: Any, top_k: int = 10) -> list[dict]:
         """
         Find similar signals using FAISS index lookup.
         Supports both string queries and raw embedding vectors.
@@ -102,7 +104,7 @@ class FAISSIndexService:
         self.signals = []
         self.embeddings = []
 
-    def build_index(self, embeddings: List[List[float]], signals: List[Dict] = None):
+    def build_index(self, embeddings: list[list[float]], signals: list[dict] = None):
         """Builds FAISS flat index (IndexFlatL2)."""
         self.embeddings = embeddings
         if signals is not None:
@@ -127,7 +129,7 @@ class FAISSIndexService:
         else:
             self.index = None
 
-    def search(self, query_embedding: List[float], top_k: int = 10) -> List[Tuple[int, float]]:
+    def search(self, query_embedding: list[float], top_k: int = 10) -> list[tuple[int, float]]:
         """Search the FAISS index or use fallback manual L2 distance."""
         if not self.embeddings:
             return []
@@ -137,7 +139,7 @@ class FAISSIndexService:
                 q_arr = np.array([query_embedding], dtype=np.float32)
                 distances, indices = self.index.search(q_arr, top_k)
                 results = []
-                for idx, dist in zip(indices[0], distances[0]):
+                for idx, dist in zip(indices[0], distances[0], strict=False):
                     if idx != -1:
                         results.append((int(idx), float(dist)))
                 return results
@@ -149,12 +151,12 @@ class FAISSIndexService:
 
         results = []
         for idx, emb in enumerate(self.embeddings):
-            dist = math.sqrt(sum((x - y) ** 2 for x, y in zip(query_embedding, emb)))
+            dist = math.sqrt(sum((x - y) ** 2 for x, y in zip(query_embedding, emb, strict=False)))
             results.append((idx, dist))
         results.sort(key=lambda x: x[1])
         return results[:top_k]
 
-    def add_signal(self, signal_dict: Dict, embedding: List[float]) -> None:
+    def add_signal(self, signal_dict: dict, embedding: list[float]) -> None:
         """Adds a single signal and its embedding to the FAISS index dynamically."""
         self.embeddings.append(embedding)
         self.signals.append(signal_dict)
@@ -173,8 +175,9 @@ class FAISSIndexService:
     async def warmup(self):
         """Loads existing signals from database and builds FAISS index at startup."""
         logger.info("Initializing startup warmup for FAISSIndexService...")
-        from app.models.database import Signal
         from sqlalchemy.future import select
+
+        from app.models.database import Signal
 
         try:
             async with async_session_factory() as session:

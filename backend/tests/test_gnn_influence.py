@@ -40,3 +40,38 @@ def test_analyze_influence_and_critical_path():
     for edge in critical_edges:
         assert "source" in edge
         assert "target" in edge
+
+    # Check algorithm indicator field
+    assert "algorithm" in res
+    assert res["algorithm"] in ["graphsage", "pagerank-fallback"]
+
+
+def test_pagerank_fallback_explicit(monkeypatch):
+    """Explicitly tests the PageRank fallback code path by setting GNN_AVAILABLE = False."""
+    import app.services.propagation
+    monkeypatch.setattr(app.services.propagation, "GNN_AVAILABLE", False)
+
+    graph_data = {
+        "nodes": [
+            {"id": "node_A", "platform": "reddit", "volume": 10, "first_seen_hours": 0.0},
+            {"id": "node_B", "platform": "hackernews", "volume": 20, "first_seen_hours": 5.0},
+            {"id": "node_C", "platform": "twitter", "volume": 30, "first_seen_hours": 10.0},
+        ],
+        "edges": [
+            {"source": "node_A", "target": "node_B", "weight": 0.9},
+            {"source": "node_B", "target": "node_C", "weight": 0.7},
+        ],
+    }
+
+    res = analyze_influence_and_critical_path(graph_data)
+    assert res["algorithm"] == "pagerank-fallback"
+    
+    # Assert PageRank computed non-zero influence for all nodes
+    for node in res["nodes"]:
+        assert "influence" in node
+        assert 0.1 <= node["influence"] <= 1.0
+
+    # Dijkstra critical path must still run successfully
+    critical_edges = [e for e in res["edges"] if e.get("is_critical") is True]
+    assert len(critical_edges) > 0
+

@@ -10,7 +10,6 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-from typing import Dict, Set
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
@@ -24,7 +23,7 @@ class ConnectionManager:
 
     def __init__(self) -> None:
         # channel -> set of connected sockets
-        self._channels: Dict[str, Set[WebSocket]] = {}
+        self._channels: dict[str, set[WebSocket]] = {}
         self._lock = asyncio.Lock()
 
     async def connect(self, websocket: WebSocket, channel: str) -> None:
@@ -112,9 +111,10 @@ async def stats_broadcaster() -> None:
     """Periodically broadcasts signal and detection counts to /ws/stats."""
     while True:
         try:
+            from sqlalchemy import func, select
+
             from app.db.database import async_session_factory
             from app.models.database import Signal, Trend
-            from sqlalchemy import select, func
 
             async with async_session_factory() as db:
                 signal_count_res = await db.execute(select(func.count(Signal.id)))
@@ -200,9 +200,10 @@ async def ws_stats(websocket: WebSocket) -> None:
     await manager.connect(websocket, "stats")
     try:
         # Send initial stats immediately
+        from sqlalchemy import func, select
+
         from app.db.database import async_session_factory
         from app.models.database import Signal, Trend
-        from sqlalchemy import select, func
 
         try:
             async with async_session_factory() as db:

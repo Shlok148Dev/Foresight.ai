@@ -1,9 +1,9 @@
-import os
 import json
 import logging
+import os
 from typing import Any
+
 from aiokafka import AIOKafkaProducer
-from aiokafka.errors import KafkaError
 
 logger = logging.getLogger("foresight.kafka_producer")
 

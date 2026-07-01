@@ -115,6 +115,7 @@ export default function Dashboard() {
               propagationData: {
                 nodes: res.data.nodes || [],
                 edges: res.data.edges || [],
+                algorithm: res.data.algorithm || 'graphsage',
               }
             });
           }

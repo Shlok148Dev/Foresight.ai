@@ -5,29 +5,30 @@ Complete schema for: Users, Signals, Detections, Forecasts, Simulations.
 Follows the Technical Bible §2.1 specification exactly.
 """
 
+import enum
+import uuid
+from datetime import datetime
+
 from sqlalchemy import (
-    Column,
-    Integer,
-    String,
-    Float,
-    DateTime,
+    JSON,
     Boolean,
-    Text,
+    Column,
+    DateTime,
+    Float,
     ForeignKey,
     Index,
-    Enum as SAEnum,
-    JSON,
+    Integer,
+    String,
+    Text,
     Uuid,
     func,
 )
-from sqlalchemy.dialects.postgresql import UUID as PGUUID, JSONB
+from sqlalchemy import (
+    Enum as SAEnum,
+)
 from sqlalchemy.orm import relationship
-from datetime import datetime
-import uuid
-import enum
 
 from app.db.database import Base
-
 
 # ── Enums ────────────────────────────────────────────────────────
 
@@ -260,6 +261,7 @@ class Propagation(Base):
     decay_probability = Column(Float, nullable=True)
     mainstream_eta_hours = Column(Float, nullable=True)
     accuracy_score = Column(Float, nullable=True)  # post-hoc validation
+    algorithm = Column(String(50), nullable=True, default="graphsage")
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
     # Relationships

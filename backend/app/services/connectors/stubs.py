@@ -1,5 +1,6 @@
 import logging
-from typing import List, Dict, Any
+from typing import Any
+
 from app.models.database import PlatformType
 from app.services.connectors.base import BaseConnector
 from app.services.connectors.registry import register_connector
@@ -10,13 +11,13 @@ logger = logging.getLogger("foresight.connectors.stubs")
 class StubConnector(BaseConnector):
     """Base stub connector that immediately returns empty results."""
 
-    async def fetch_raw_data(self) -> List[Dict[str, Any]]:
+    async def fetch_raw_data(self) -> list[dict[str, Any]]:
         logger.debug(
             f"StubConnector: Polling stub for platform {self.platform.value} (Awaiting implementation)"
         )
         return []
 
-    def normalize(self, raw_item: Dict[str, Any]) -> Dict[str, Any]:
+    def normalize(self, raw_item: dict[str, Any]) -> dict[str, Any]:
         return {}
 
 

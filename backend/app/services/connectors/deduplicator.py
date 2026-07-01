@@ -1,7 +1,8 @@
 import hashlib
 import logging
-from typing import Dict, Any, Optional
 from collections import OrderedDict
+from typing import Any
+
 from app.cache.redis_cache import get_redis
 
 logger = logging.getLogger("foresight.deduplicator")
@@ -23,7 +24,7 @@ class Deduplicator:
     def _hash_string(self, text: str) -> str:
         return hashlib.sha256(text.strip().encode("utf-8")).hexdigest()
 
-    async def is_duplicate(self, normalized_signal: Dict[str, Any]) -> bool:
+    async def is_duplicate(self, normalized_signal: dict[str, Any]) -> bool:
         """
         Checks if a signal is a duplicate.
         Key space uses two checks:
@@ -77,9 +78,7 @@ class Deduplicator:
 
         # In-memory fallback (Bounded LRU)
         is_dup = False
-        if text_hash in self.fallback_cache:
-            is_dup = True
-        elif url_hash and url_hash in self.fallback_cache:
+        if text_hash in self.fallback_cache or url_hash and url_hash in self.fallback_cache:
             is_dup = True
 
         if not is_dup:

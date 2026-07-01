@@ -1,8 +1,10 @@
-import httpx
 import logging
 import os
-from typing import List, Dict, Any
 from datetime import datetime, timezone
+from typing import Any
+
+import httpx
+
 from app.models.database import PlatformType
 from app.services.connectors.base import BaseConnector
 from app.services.connectors.registry import register_connector
@@ -23,7 +25,7 @@ class YouTubeConnector(BaseConnector):
         self.region_code = os.getenv("YOUTUBE_REGION_CODE", "US")
         self.category_id = os.getenv("YOUTUBE_CATEGORY_ID", "28")  # 28 = Science & Technology
 
-    async def fetch_raw_data(self) -> List[Dict[str, Any]]:
+    async def fetch_raw_data(self) -> list[dict[str, Any]]:
         if not self.api_key:
             logger.warning("YouTube: YOUTUBE_API_KEY is missing. Skipping real fetch.")
             return []
@@ -44,7 +46,7 @@ class YouTubeConnector(BaseConnector):
             data = response.json()
             return data.get("items", [])
 
-    def normalize(self, raw_item: Dict[str, Any]) -> Dict[str, Any]:
+    def normalize(self, raw_item: dict[str, Any]) -> dict[str, Any]:
         snippet = raw_item.get("snippet", {})
         statistics = raw_item.get("statistics", {})
 

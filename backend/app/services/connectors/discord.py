@@ -1,8 +1,10 @@
-import httpx
 import logging
 import os
-from typing import List, Dict, Any
 from datetime import datetime, timezone
+from typing import Any
+
+import httpx
+
 from app.models.database import PlatformType
 from app.services.connectors.base import BaseConnector
 from app.services.connectors.registry import register_connector
@@ -25,15 +27,15 @@ class DiscordConnector(BaseConnector):
         super().__init__(PlatformType.DISCORD)
         self.bot_token = os.getenv("DISCORD_BOT_TOKEN")
         self.channel_ids = self._get_env_list("CHANNEL_IDS", [])
-        self.state_cursors: Dict[str, str] = {}  # maps channel_id -> last_message_id
+        self.state_cursors: dict[str, str] = {}  # maps channel_id -> last_message_id
 
-    def _get_env_list(self, key: str, default: List[str]) -> List[str]:
+    def _get_env_list(self, key: str, default: list[str]) -> list[str]:
         val = os.getenv(f"DISCORD_{key}")
         if val:
             return [s.strip() for s in val.split(",")]
         return default
 
-    async def fetch_raw_data(self) -> List[Dict[str, Any]]:
+    async def fetch_raw_data(self) -> list[dict[str, Any]]:
         if not self.bot_token or not self.channel_ids:
             logger.warning(
                 "Discord: DISCORD_BOT_TOKEN or DISCORD_CHANNEL_IDS is not configured. Skipping real fetch."
@@ -73,7 +75,7 @@ class DiscordConnector(BaseConnector):
 
         return all_messages
 
-    def normalize(self, raw_item: Dict[str, Any]) -> Dict[str, Any]:
+    def normalize(self, raw_item: dict[str, Any]) -> dict[str, Any]:
         timestamp_str = raw_item.get("timestamp")
         created_at = (
             datetime.fromisoformat(timestamp_str) if timestamp_str else datetime.now(timezone.utc)

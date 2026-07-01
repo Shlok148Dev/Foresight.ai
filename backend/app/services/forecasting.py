@@ -2,6 +2,7 @@ import asyncio
 import logging
 import os
 import pickle
+import time
 from datetime import datetime, timedelta, timezone
 from typing import Any
 from uuid import UUID
@@ -12,10 +13,9 @@ from sqlalchemy.future import select
 
 from app.db.database import async_session_factory
 from app.models.database import Forecast, Signal, SpreadStage, Trend
+from app.monitoring.prometheus_metrics import ray_task_execution_seconds, ray_task_fallback_total
 from app.services.kafka_producer import kafka_producer
 from app.services.ray_config import init_ray
-import time
-from app.monitoring.prometheus_metrics import ray_task_execution_seconds, ray_task_fallback_total
 
 logger = logging.getLogger("foresight.forecasting")
 
@@ -145,11 +145,17 @@ class ForecastingService:
                         if model_name == "neural-models":
                             active_models["lstm"] = res[0]
                             active_models["transformer"] = res[1]
-                            ray_task_execution_seconds.labels(model_name="lstm", execution_type="ray").observe(duration)
-                            ray_task_execution_seconds.labels(model_name="transformer", execution_type="ray").observe(duration)
+                            ray_task_execution_seconds.labels(
+                                model_name="lstm", execution_type="ray"
+                            ).observe(duration)
+                            ray_task_execution_seconds.labels(
+                                model_name="transformer", execution_type="ray"
+                            ).observe(duration)
                         else:
                             active_models[model_name] = res
-                            ray_task_execution_seconds.labels(model_name=model_name, execution_type="ray").observe(duration)
+                            ray_task_execution_seconds.labels(
+                                model_name=model_name, execution_type="ray"
+                            ).observe(duration)
                     except Exception as e:
                         logger.warning(f"Forecasting: Model {model_name} failed on Ray: {e}")
                         if model_name == "neural-models":
@@ -163,7 +169,9 @@ class ForecastingService:
                             active_models["prophet-fallback-linear"] = (
                                 self._linear_fallback_predict(df_counts)
                             )
-                            ray_task_execution_seconds.labels(model_name="prophet", execution_type="in_process").observe(time.time() - fb_start)
+                            ray_task_execution_seconds.labels(
+                                model_name="prophet", execution_type="in_process"
+                            ).observe(time.time() - fb_start)
 
                 # Handle timeout remaining tasks
                 for ref in remaining_refs:
@@ -182,7 +190,9 @@ class ForecastingService:
                         active_models["prophet-fallback-linear"] = self._linear_fallback_predict(
                             df_counts
                         )
-                        ray_task_execution_seconds.labels(model_name="prophet", execution_type="in_process").observe(time.time() - fb_start)
+                        ray_task_execution_seconds.labels(
+                            model_name="prophet", execution_type="in_process"
+                        ).observe(time.time() - fb_start)
 
             else:
                 logger.info(
@@ -194,7 +204,9 @@ class ForecastingService:
                     active_models["prophet"] = await asyncio.to_thread(
                         self._fit_and_predict, df_counts
                     )
-                    ray_task_execution_seconds.labels(model_name="prophet", execution_type="in_process").observe(time.time() - start_p)
+                    ray_task_execution_seconds.labels(
+                        model_name="prophet", execution_type="in_process"
+                    ).observe(time.time() - start_p)
                 except Exception as e:
                     logger.warning(
                         f"Forecasting: Prophet failed for trend {trend_id}: {e}. Falling back to linear projection."
@@ -203,7 +215,9 @@ class ForecastingService:
                     active_models["prophet-fallback-linear"] = self._linear_fallback_predict(
                         df_counts
                     )
-                    ray_task_execution_seconds.labels(model_name="prophet", execution_type="in_process").observe(time.time() - start_l)
+                    ray_task_execution_seconds.labels(
+                        model_name="prophet", execution_type="in_process"
+                    ).observe(time.time() - start_l)
 
                 # --- Model 2: StatsForecast Theta (min 10 points) ---
                 if n_points >= 10:
@@ -212,7 +226,9 @@ class ForecastingService:
                         active_models["theta"] = await asyncio.to_thread(
                             fit_statsforecast_theta, df_counts
                         )
-                        ray_task_execution_seconds.labels(model_name="theta", execution_type="in_process").observe(time.time() - start_t)
+                        ray_task_execution_seconds.labels(
+                            model_name="theta", execution_type="in_process"
+                        ).observe(time.time() - start_t)
                     except Exception as e:
                         logger.warning(f"Forecasting: Theta failed for trend {trend_id}: {e}")
                 else:
@@ -227,7 +243,9 @@ class ForecastingService:
                         active_models["exponential-smoothing"] = await asyncio.to_thread(
                             fit_exponential_smoothing, df_counts
                         )
-                        ray_task_execution_seconds.labels(model_name="exponential-smoothing", execution_type="in_process").observe(time.time() - start_es)
+                        ray_task_execution_seconds.labels(
+                            model_name="exponential-smoothing", execution_type="in_process"
+                        ).observe(time.time() - start_es)
                     except Exception as e:
                         logger.warning(
                             f"Forecasting: ExponentialSmoothing failed for trend {trend_id}: {e}"
@@ -247,8 +265,12 @@ class ForecastingService:
                         active_models["lstm"] = lstm_df
                         active_models["transformer"] = tft_df
                         dur = time.time() - start_n
-                        ray_task_execution_seconds.labels(model_name="lstm", execution_type="in_process").observe(dur)
-                        ray_task_execution_seconds.labels(model_name="transformer", execution_type="in_process").observe(dur)
+                        ray_task_execution_seconds.labels(
+                            model_name="lstm", execution_type="in_process"
+                        ).observe(dur)
+                        ray_task_execution_seconds.labels(
+                            model_name="transformer", execution_type="in_process"
+                        ).observe(dur)
                     except Exception as e:
                         logger.warning(
                             f"Forecasting: Neural models (LSTM/TFT) failed for trend {trend_id}: {e}"
@@ -263,7 +285,9 @@ class ForecastingService:
                     try:
                         start_a = time.time()
                         active_models["arima"] = await asyncio.to_thread(fit_arima, df_counts)
-                        ray_task_execution_seconds.labels(model_name="arima", execution_type="in_process").observe(time.time() - start_a)
+                        ray_task_execution_seconds.labels(
+                            model_name="arima", execution_type="in_process"
+                        ).observe(time.time() - start_a)
                     except Exception as e:
                         logger.warning(f"Forecasting: ARIMA failed for trend {trend_id}: {e}")
                 else:
@@ -632,7 +656,6 @@ def fit_lstm_and_transformer(df: pd.DataFrame) -> tuple:
         raise ValueError(f"Neural models require at least 14 data points (received {len(df)})")
 
     import os
-    import pickle
 
     from neuralforecast import NeuralForecast
     from neuralforecast.models import LSTM, TFT
@@ -707,6 +730,7 @@ import ray
 def ray_fit_prophet(df: pd.DataFrame) -> pd.DataFrame:
     """Ray remote task to fit Prophet."""
     import logging
+
     from prophet import Prophet
 
     logging.getLogger("cmdstanpy").setLevel(logging.WARNING)
@@ -748,6 +772,7 @@ def ray_fit_lstm_and_transformer(
     """Ray remote task to fit NeuralForecast models, using deserialized checkpoint if available."""
     if checkpoint_data is not None:
         import pickle
+
         import numpy as np
 
         try:

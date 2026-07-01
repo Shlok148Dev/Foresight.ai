@@ -1,6 +1,6 @@
-from pydantic import BaseModel, Field
 from datetime import datetime
-from typing import Optional
+
+from pydantic import BaseModel, Field
 
 
 class SignalIngested(BaseModel):
@@ -13,5 +13,5 @@ class SignalIngested(BaseModel):
 class SignalProcessed(BaseModel):
     signal_id: str
     trend_id: str
-    category: Optional[str] = None
+    category: str | None = None
     processed_at: datetime = Field(default_factory=datetime.utcnow)

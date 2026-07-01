@@ -1,8 +1,10 @@
-import httpx
 import logging
 import os
-from typing import List, Dict, Any
 from datetime import datetime, timezone
+from typing import Any
+
+import httpx
+
 from app.models.database import PlatformType
 from app.services.connectors.base import BaseConnector
 from app.services.connectors.registry import register_connector
@@ -21,7 +23,7 @@ class ProductHuntConnector(BaseConnector):
         super().__init__(PlatformType.OTHER)  # Product Hunt maps to OTHER in PlatformType
         self.token = os.getenv("PRODUCTHUNT_DEVELOPER_TOKEN")
 
-    async def fetch_raw_data(self) -> List[Dict[str, Any]]:
+    async def fetch_raw_data(self) -> list[dict[str, Any]]:
         if not self.token:
             logger.warning(
                 "Product Hunt: PRODUCTHUNT_DEVELOPER_TOKEN is missing. Skipping real fetch."
@@ -64,7 +66,7 @@ class ProductHuntConnector(BaseConnector):
             logger.warning(f"Product Hunt: Failed to fetch trending posts: {e}")
             return []
 
-    def normalize(self, raw_item: Dict[str, Any]) -> Dict[str, Any]:
+    def normalize(self, raw_item: dict[str, Any]) -> dict[str, Any]:
         created_at_str = raw_item.get("createdAt")
         created_at = (
             datetime.fromisoformat(created_at_str.replace("Z", "+00:00"))
