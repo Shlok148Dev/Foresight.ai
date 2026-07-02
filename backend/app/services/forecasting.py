@@ -256,7 +256,9 @@ class ForecastingService:
                     )
 
                 # --- Model 4 & 5: LSTM and TFT/Transformer (min 14 points) ---
-                if n_points >= 14:
+                # Bypass in-process execution on Windows to avoid hard OS-level c10.dll DLL load crashes
+                import platform
+                if n_points >= 14 and platform.system() != "Windows":
                     try:
                         start_n = time.time()
                         lstm_df, tft_df = await asyncio.to_thread(
