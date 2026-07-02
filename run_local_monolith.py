@@ -19,17 +19,21 @@ def run():
     env["TESTING"] = "true"  # Disable rate-limiting for local sandbox use
     env["PYTHONPATH"] = os.path.abspath("backend")
 
-    # 1. Start backend FastAPI server
-    print("\n[Step 1/2] Launching FastAPI Backend Server on http://localhost:8000...")
+    # 1. Build frontend first for instantaneous page load
+    print("\n[Step 1/3] Building Frontend Production Bundle (pre-compiling pages to prevent timeouts)...")
+    subprocess.run(["npm", "run", "build"], cwd=os.path.abspath("frontend"), shell=True, check=True)
+
+    # 2. Start backend FastAPI server
+    print("\n[Step 2/3] Launching FastAPI Backend Server on http://localhost:8000...")
     backend_proc = subprocess.Popen(
         [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8000"],
         env=env
     )
 
-    # 2. Start frontend Next.js server
-    print("\n[Step 2/2] Launching Next.js Frontend Server on http://localhost:3000...")
+    # 3. Start frontend Next.js server (production mode)
+    print("\n[Step 3/3] Launching Next.js Production Server on http://localhost:3000...")
     frontend_proc = subprocess.Popen(
-        ["npm", "run", "dev"],
+        ["npm", "run", "start"],
         cwd=os.path.abspath("frontend"),
         shell=True
     )
