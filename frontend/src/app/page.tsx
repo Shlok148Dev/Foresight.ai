@@ -4,7 +4,18 @@ import { motion } from 'framer-motion';
 import Link from 'next/link';
 import Navbar from '@/components/nav/Navbar';
 import PageTransition from '@/components/motion/PageTransition';
-import TrendGlobe from '@/components/3d/TrendGlobe';
+import dynamic from 'next/dynamic';
+
+const TrendGlobe = dynamic(() => import('@/components/3d/TrendGlobe'), {
+  ssr: false,
+  loading: () => (
+    <div className="flex h-full w-full items-center justify-center bg-transparent">
+      <div className="text-xs font-mono text-[var(--color-text-secondary)]/30 tracking-widest uppercase animate-pulse">
+        Initializing 3D Space...
+      </div>
+    </div>
+  ),
+});
 import {
   TrendingUp,
   Cpu,

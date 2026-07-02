@@ -6,7 +6,21 @@ import { useDetections } from '@/hooks/useSignals';
 import { useRealtimeTrends } from '@/hooks/useRealtimeTrends';
 import Navbar from '@/components/nav/Navbar';
 import PageTransition from '@/components/motion/PageTransition';
-import TrendGlobe from '@/components/3d/TrendGlobe';
+import dynamic from 'next/dynamic';
+
+const TrendGlobe = dynamic(() => import('@/components/3d/TrendGlobe'), {
+  ssr: false,
+  loading: () => (
+    <div className="flex h-[500px] w-full items-center justify-center rounded-xl border border-[var(--color-border)] bg-surface/50 backdrop-blur-md">
+      <div className="flex flex-col items-center gap-3">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-[var(--color-primary)] border-t-transparent"></div>
+        <div className="text-xs font-mono text-[var(--color-text-secondary)] tracking-widest uppercase animate-pulse">
+          Loading 3D Globe Projection...
+        </div>
+      </div>
+    </div>
+  ),
+});
 import AnimatedStatCard from '@/components/dashboard/AnimatedStatCard';
 import EmergingStrip from '@/components/dashboard/EmergingStrip';
 import TrendCard from '@/components/trends/TrendCard';
