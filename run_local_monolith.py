@@ -18,41 +18,34 @@ def run():
     env["KMP_DUPLICATE_LIB_OK"] = "TRUE"
     env["TESTING"] = "true"  # Disable rate-limiting for local sandbox use
     env["PYTHONPATH"] = os.path.abspath("backend")
+    env["PYTHONUNBUFFERED"] = "1"
 
-    # 1. Build frontend first for instantaneous page load
-    print("\n[Step 1/3] Building Frontend Production Bundle (pre-compiling pages to prevent timeouts)...")
+    # 1. Build frontend first for static HTML export
+    print("\n[Step 1/2] Building Frontend Static HTML Export (this will package the web assets inside the backend)...")
     subprocess.run(["npm", "run", "build"], cwd=os.path.abspath("frontend"), shell=True, check=True)
 
     # 2. Start backend FastAPI server
-    print("\n[Step 2/3] Launching FastAPI Backend Server on http://localhost:8000...")
+    print("\n[Step 2/2] Launching Unified FastAPI & Frontend Server on http://localhost:8000...")
     backend_proc = subprocess.Popen(
         [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8000"],
         env=env
     )
 
-    # 3. Start frontend Next.js server (production mode)
-    print("\n[Step 3/3] Launching Next.js Production Server on http://localhost:3000...")
-    frontend_proc = subprocess.Popen(
-        ["npm", "run", "start"],
-        cwd=os.path.abspath("frontend"),
-        shell=True
-    )
-
-    print("\nProcesses spawned. Checking health...")
+    print("\nServer spawned. Checking health...")
     time.sleep(5)
 
     print("\n==================================================")
     print("Foresight.ai local environment is up and running!")
     print("--------------------------------------------------")
-    print("Frontend App:       http://localhost:3000")
-    print("Backend API Docs:   http://localhost:8000/docs")
+    print("Web Application:   http://localhost:8000")
+    print("API Swagger Docs:  http://localhost:8000/docs")
     print("--------------------------------------------------")
-    print("Press Ctrl+C in this terminal to shut down both servers.")
+    print("Press Ctrl+C in this terminal to shut down.")
     print("==================================================")
 
-    # Open frontend automatically in default browser
+    # Open unified frontend automatically in default browser
     try:
-        webbrowser.open("http://localhost:3000")
+        webbrowser.open("http://localhost:8000")
     except Exception:
         pass
 
@@ -61,11 +54,9 @@ def run():
         while True:
             time.sleep(1)
     except KeyboardInterrupt:
-        print("\n[Shutting down servers...]")
+        print("\n[Shutting down server...]")
         backend_proc.terminate()
-        frontend_proc.terminate()
         backend_proc.wait()
-        frontend_proc.wait()
         print("Done. Goodbye!")
 
 if __name__ == "__main__":

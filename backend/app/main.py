@@ -207,6 +207,38 @@ async def health():
     }
 
 
-@app.get("/", tags=["system"])
-async def root():
-    return {"service": "Foresight API", "version": "0.3.0", "docs": "/docs"}
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+# Serve Next.js frontend static assets if built
+frontend_out = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../frontend/out"))
+if os.path.exists(frontend_out):
+    app.mount("/_next", StaticFiles(directory=os.path.join(frontend_out, "_next")), name="next-assets")
+    
+    @app.get("/")
+    async def root():
+        return FileResponse(os.path.join(frontend_out, "index.html"))
+        
+    @app.get("/dashboard")
+    async def serve_dashboard():
+        return FileResponse(os.path.join(frontend_out, "dashboard.html"))
+        
+    @app.get("/feed")
+    async def serve_feed():
+        return FileResponse(os.path.join(frontend_out, "feed.html"))
+        
+    @app.get("/login")
+    async def serve_login():
+        return FileResponse(os.path.join(frontend_out, "login.html"))
+        
+    @app.get("/signup")
+    async def serve_signup():
+        return FileResponse(os.path.join(frontend_out, "signup.html"))
+        
+    @app.get("/search")
+    async def serve_search():
+        return FileResponse(os.path.join(frontend_out, "search.html"))
+else:
+    @app.get("/", tags=["system"])
+    async def root():
+        return {"service": "Foresight API", "version": "0.3.0", "docs": "/docs"}

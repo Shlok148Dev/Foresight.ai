@@ -66,15 +66,15 @@ def run():
         print("Uvicorn Server is healthy and ready to accept connections!", flush=True)
 
     # 4. Run Locust Headlessly
-    print("\n[Step 3/4] Running Locust Headless Performance Test (30 seconds, 15 concurrent users, spawn rate 3/sec)...")
+    print("\n[Step 3/4] Running Locust Headless Performance Test (30 seconds, 50 concurrent users, spawn rate 10/sec)...")
     csv_prefix = "backend/scratch/locust_stats"
     locust_cmd = [
         "locust",
         "-f", "backend/locustfile.py",
         "--host", f"http://127.0.0.1:{server_port}",
         "--headless",
-        "-u", "15",
-        "-r", "3",
+        "-u", "50",
+        "-r", "10",
         "--run-time", "30s",
         "--csv", csv_prefix,
         "--only-summary"

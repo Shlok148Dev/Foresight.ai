@@ -255,6 +255,32 @@ async def run_adversarial_tests():
                 print(f"Case 5 MiroFish Exception: {e}")
                 traceback.print_exc()
 
+            # --- CASE 6: WEBSOCKET ADVERSARIAL CASES ---
+            print("\n[Case 6: WebSocket Adversarial Cases]")
+            try:
+                from fastapi.testclient import TestClient
+                with TestClient(app) as test_client:
+                    # Test connecting to signals websocket channel
+                    with test_client.websocket_connect("/ws/signals") as websocket:
+                        data = websocket.receive_json()
+                        print(f"WS Connection Established -> Received: {data}")
+                        
+                        # Send ping message
+                        websocket.send_text("ping")
+                        reply = websocket.receive_text()
+                        print(f"WS Sent 'ping' -> Received: '{reply}'")
+                        
+                        # Send adversarial garbage text to check for parser crashes
+                        websocket.send_text("garbage_command_!!@@")
+                        
+                        # Send ping again to verify the loop is still active
+                        websocket.send_text("ping")
+                        reply2 = websocket.receive_text()
+                        print(f"WS Sent adversarial payload, then 'ping' -> Received: '{reply2}'")
+            except Exception as e:
+                print(f"Case 6 WebSocket Exception: {e}")
+                traceback.print_exc()
+
     # Cleanup DB
     await engine.dispose()
     print("\n==================================================")
