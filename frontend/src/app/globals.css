@@ -1,5 +1,20 @@
 @import "tailwindcss";
 
+@theme {
+  --color-background: var(--color-bg-base);
+  --color-surface: var(--color-bg-surface);
+  --color-surface-variant: var(--color-bg-elevated);
+  --color-primary: var(--color-accent-primary);
+  --color-primary-container: var(--color-accent-primary);
+  --color-on-primary-container: var(--color-text-primary);
+  --color-secondary: var(--color-accent-secondary);
+  --color-on-surface: var(--color-text-primary);
+  --color-on-surface-variant: var(--color-text-secondary);
+  --color-outline: var(--color-border);
+  --color-outline-variant: var(--color-border-active);
+  --color-error: var(--color-signal-declining);
+}
+
 :root {
   --color-bg-base:        #050508;
   --color-bg-surface:     #0c0c14;
@@ -87,3 +102,37 @@ html, body {
 .pulse-dot {
   animation: pulse-dot 2s ease-in-out infinite;
 }
+
+/* Glassmorphism panel styling */
+.glass-panel {
+  background: rgba(12, 12, 20, 0.45);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid rgba(99, 102, 241, 0.15);
+  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.5);
+  position: relative;
+  overflow: hidden;
+}
+
+.glass-panel::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -50%;
+  width: 200%;
+  height: 100%;
+  background: linear-gradient(
+    to right,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.03) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  transform: skewX(-25deg);
+  transition: 0.75s;
+  pointer-events: none;
+}
+
+.glass-panel:hover::before {
+  left: 125%;
+}
+
