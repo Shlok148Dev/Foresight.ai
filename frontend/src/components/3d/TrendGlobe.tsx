@@ -504,7 +504,7 @@ function CameraController({ demo }: { demo?: boolean }) {
 
   const activeTrends = demo ? DEMO_TRENDS : trends
   const selectedTrend = useMemo(() => {
-    return activeTrends.find(t => t.id === selectedTrendId)
+    return activeTrends.find(t => t.id === selectedTrendId) as any
   }, [activeTrends, selectedTrendId])
 
   useFrame(() => {
