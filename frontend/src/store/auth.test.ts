@@ -19,19 +19,18 @@ describe("AuthStore", () => {
       full_name: "Test", role: "free", is_active: true,
       is_verified: false, created_at: "2026-01-01",
     };
-    useAuthStore.getState().setAuth(mockUser, "access-tok", "refresh-tok");
+    useAuthStore.getState().setAuth(mockUser, "access-tok");
 
     const state = useAuthStore.getState();
     expect(state.isAuthenticated).toBe(true);
     expect(state.user?.email).toBe("test@foresight.ai");
     expect(state.accessToken).toBe("access-tok");
-    expect(state.refreshToken).toBe("refresh-tok");
   });
 
   it("clears auth correctly", () => {
     useAuthStore.getState().setAuth(
       { id: "1", email: "a@b.c", username: "u", full_name: null, role: "free", is_active: true, is_verified: false, created_at: "" },
-      "tok", "ref"
+      "tok"
     );
     useAuthStore.getState().clearAuth();
 

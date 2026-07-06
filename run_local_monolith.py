@@ -3,8 +3,10 @@ import sys
 import time
 import subprocess
 import webbrowser
+from dotenv import load_dotenv
 
 def run():
+    load_dotenv()
     print("==================================================")
     print("Starting Foresight.ai Local Monolithic Environment")
     print("==================================================")

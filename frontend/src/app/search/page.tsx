@@ -31,10 +31,8 @@ export default function SearchPage() {
   useEffect(() => {
     if (!token) {
       router.push("/login");
-      return;
     }
-    if (!user) loadUser();
-  }, [token, user, loadUser, router]);
+  }, [token, router]);
 
   const detections = data?.detections || [];
   const signals = data?.signals || [];

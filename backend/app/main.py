@@ -4,6 +4,10 @@ Foresight Backend — FastAPI Application Entry Point
 Week 4: Added security headers middleware, WebSocket hub, version 0.3.0.
 """
 
+import os
+from dotenv import load_dotenv
+load_dotenv(os.path.join(os.path.dirname(__file__), "../../.env"))
+
 import json
 import logging
 import os

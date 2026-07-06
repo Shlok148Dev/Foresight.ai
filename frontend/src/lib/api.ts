@@ -5,6 +5,7 @@
  */
 
 import axios from "axios";
+import { useAuthStore } from "@/store/auth";
 
 const API_BASE =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api";
@@ -13,13 +14,14 @@ export const api = axios.create({
   baseURL: API_BASE,
   timeout: 15_000,
   headers: { "Content-Type": "application/json" },
+  withCredentials: true,
 });
 
 /* ── Request interceptor: attach JWT ─────────────────────────── */
 
 api.interceptors.request.use((config) => {
   if (typeof window !== "undefined") {
-    const token = localStorage.getItem("foresight_token");
+    const token = useAuthStore.getState().accessToken;
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -32,8 +34,14 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (res) => res,
   async (error) => {
-    if (error.response?.status === 401 && typeof window !== "undefined") {
-      localStorage.removeItem("foresight_token");
+    const url = error.config?.url || "";
+    if (
+      error.response?.status === 401 &&
+      !url.includes("/auth/refresh") &&
+      !url.includes("/auth/login") &&
+      typeof window !== "undefined"
+    ) {
+      useAuthStore.getState().clearAuth();
       window.location.href = "/login";
     }
     return Promise.reject(error);
@@ -51,8 +59,11 @@ export const authApi = {
 
   me: () => api.get("/auth/me"),
 
-  refresh: (refreshToken: string) =>
-    api.post("/auth/refresh", { refresh_token: refreshToken }),
+  refresh: () =>
+    api.post("/auth/refresh"),
+
+  logout: () =>
+    api.post("/auth/logout"),
 };
 
 export const signalsApi = {

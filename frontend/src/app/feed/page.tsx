@@ -40,10 +40,8 @@ export default function FeedPage() {
   useEffect(() => {
     if (!token) {
       router.push("/login");
-      return;
     }
-    if (!user) loadUser();
-  }, [token, user, loadUser, router]);
+  }, [token, router]);
 
   const handleRunPipeline = () => {
     runPipeline(24, {

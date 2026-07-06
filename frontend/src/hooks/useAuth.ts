@@ -6,7 +6,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import { useAuthStore } from "@/store/auth";
 import { authApi } from "@/lib/api";
 
@@ -19,11 +19,9 @@ export function useAuth() {
     setError(null);
     try {
       const res = await authApi.login(email, password);
-      const { access_token, refresh_token, user } = res.data;
+      const { access_token, user } = res.data;
       
-      // Store in Zustand & localstorage
-      localStorage.setItem("foresight_token", access_token);
-      store.setAuth(user, access_token, refresh_token || "");
+      store.setAuth(user, access_token);
       store.setLoading(false);
     } catch (err: any) {
       const msg = err.response?.data?.detail || "Login failed. Check credentials.";
@@ -38,10 +36,9 @@ export function useAuth() {
     setError(null);
     try {
       const res = await authApi.register(email, password, username, fullName);
-      const { access_token, refresh_token, user } = res.data;
+      const { access_token, user } = res.data;
 
-      localStorage.setItem("foresight_token", access_token);
-      store.setAuth(user, access_token, refresh_token || "");
+      store.setAuth(user, access_token);
       store.setLoading(false);
     } catch (err: any) {
       const msg = err.response?.data?.detail || "Registration failed. Try again.";
@@ -51,25 +48,39 @@ export function useAuth() {
     }
   };
 
-  const logout = () => {
-    localStorage.removeItem("foresight_token");
-    store.clearAuth();
-    setError(null);
-  };
-
-  const loadUser = async () => {
-    const token = localStorage.getItem("foresight_token");
-    if (!token) return;
+  const logout = useCallback(async () => {
     store.setLoading(true);
     try {
-      const res = await authApi.me();
-      store.setAuth(res.data, token, store.refreshToken || "");
-      store.setLoading(false);
+      await authApi.logout();
     } catch {
-      logout();
-      store.setLoading(false);
+      // Graceful logout degradation if server is unreachable
+    } finally {
+      store.clearAuth();
+      setError(null);
     }
-  };
+  }, [store]);
+
+  const loadUser = useCallback(async () => {
+    store.setLoading(true);
+    try {
+      // 1. Silent token refresh (reads httpOnly cookie server-side)
+      const refreshRes = await authApi.refresh();
+      const { access_token } = refreshRes.data;
+
+      // 2. Temporarily set token in Zustand so /me profile query works
+      store.setAuth({ id: "", email: "", username: "", full_name: "", role: "", is_active: true, is_verified: true, created_at: "" }, access_token);
+
+      // 3. Fetch user profile using the new access token
+      const meRes = await authApi.me();
+      store.setAuth(meRes.data, access_token);
+      store.setLoading(false);
+      return true;
+    } catch {
+      store.clearAuth();
+      store.setLoading(false);
+      return false;
+    }
+  }, [store]);
 
   return {
     user: store.user,
