@@ -98,16 +98,18 @@ async def login(response: Response, data: LoginRequest, db: AsyncSession = Depen
 @router.post("/refresh", response_model=TokenResponse)
 async def refresh_token(
     response: Response,
+    refresh_token: str | None = None,
     foresight_refresh: str | None = Cookie(default=None)
 ):
-    """Exchange refresh token cookie for new token pair."""
-    if not foresight_refresh:
+    """Exchange refresh token cookie or query param for new token pair."""
+    token = foresight_refresh or refresh_token
+    if not token:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Refresh token cookie missing"
+            detail="Refresh token missing"
         )
     
-    token_data = decode_token(foresight_refresh)
+    token_data = decode_token(token)
     if token_data.type != "refresh":
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Expected refresh token"

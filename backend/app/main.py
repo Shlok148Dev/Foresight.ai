@@ -216,7 +216,7 @@ from fastapi.staticfiles import StaticFiles
 
 # Serve Next.js frontend static assets if built
 frontend_out = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../frontend/out"))
-if os.path.exists(frontend_out):
+if os.path.exists(frontend_out) and os.environ.get("TESTING") != "true":
     app.mount("/_next", StaticFiles(directory=os.path.join(frontend_out, "_next")), name="next-assets")
     
     @app.get("/")

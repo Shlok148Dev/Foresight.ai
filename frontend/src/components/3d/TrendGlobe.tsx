@@ -1,6 +1,6 @@
 'use client'
 
-import { Canvas, useFrame } from '@react-three/fiber'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls, Html } from '@react-three/drei'
 import { EffectComposer, Bloom } from '@react-three/postprocessing'
 import { useRef, useMemo, useState, useEffect, Suspense } from 'react'
@@ -8,6 +8,74 @@ import * as THREE from 'three'
 import { useTrendStore } from '@/store/trends'
 import { latLonToVec3, PLATFORM_COORDS } from './globeUtils'
 
+// --- Hardcoded Demo Data for Landing Page / Demo mode ---
+export const DEMO_TRENDS = [
+  { id: "demo-1", name: "AI Regulation Wave", platforms: ["twitter"], status: "trending", virality_score: 89, lat: 40, lon: -74 },
+  { id: "demo-2", name: "Quantum Computing Leak", platforms: ["hackernews"], status: "emerging", virality_score: 94, lat: 37, lon: -122 },
+  { id: "demo-3", name: "Silent Disco Revival", platforms: ["reddit"], status: "emerging", virality_score: 71, lat: 51, lon: 0 },
+  { id: "demo-4", name: "Neural Interface Beta", platforms: ["discord"], status: "trending", virality_score: 88, lat: 48, lon: 2 },
+  { id: "demo-5", name: "Carbon Credit DeFi", platforms: ["tiktok"], status: "emerging", virality_score: 76, lat: 22, lon: 114 },
+  { id: "demo-6", name: "Agentic OS Leak", platforms: ["hackernews"], status: "emerging", virality_score: 91, lat: 37, lon: -122 },
+  { id: "demo-7", name: "Vibe Coding Backlash", platforms: ["twitter"], status: "trending", virality_score: 83, lat: 40, lon: -74 },
+  { id: "demo-8", name: "Spatial Audio Gaming", platforms: ["discord"], status: "declining", virality_score: 68, lat: 48, lon: 2 },
+]
+
+const DEMO_PROP_DATA: Record<string, { nodes: any[], edges: any[] }> = {
+  "demo-1": {
+    nodes: [
+      { id: "comm_1", platform: "twitter", volume: 90, influence: 0.95 },
+      { id: "comm_2", platform: "reddit", volume: 75, influence: 0.78 },
+      { id: "comm_3", platform: "discord", volume: 60, influence: 0.62 },
+    ],
+    edges: [
+      { source: "comm_1", target: "comm_2", is_critical: true },
+      { source: "comm_2", target: "comm_3", is_critical: false },
+    ]
+  },
+  "demo-2": {
+    nodes: [
+      { id: "comm_1", platform: "hackernews", volume: 95, influence: 0.98 },
+      { id: "comm_2", platform: "twitter", volume: 80, influence: 0.82 },
+      { id: "comm_3", platform: "reddit", volume: 70, influence: 0.7 },
+    ],
+    edges: [
+      { source: "comm_1", target: "comm_2", is_critical: true },
+      { source: "comm_2", target: "comm_3", is_critical: true },
+    ]
+  },
+  "demo-3": {
+    nodes: [
+      { id: "comm_1", platform: "reddit", volume: 88, influence: 0.9 },
+      { id: "comm_2", platform: "twitter", volume: 65, influence: 0.6 },
+    ],
+    edges: [
+      { source: "comm_1", target: "comm_2", is_critical: true }
+    ]
+  },
+  "demo-4": {
+    nodes: [
+      { id: "comm_1", platform: "discord", volume: 92, influence: 0.94 },
+      { id: "comm_2", platform: "twitter", volume: 78, influence: 0.8 },
+      { id: "comm_3", platform: "reddit", volume: 62, influence: 0.6 },
+    ],
+    edges: [
+      { source: "comm_1", target: "comm_2", is_critical: true },
+      { source: "comm_2", target: "comm_3", is_critical: false },
+    ]
+  }
+}
+
+function getDemoPropagationData(trendId: string) {
+  return DEMO_PROP_DATA[trendId] || {
+    nodes: [
+      { id: "sub_comm_1", platform: "reddit", volume: 80, influence: 0.8 },
+      { id: "sub_comm_2", platform: "twitter", volume: 70, influence: 0.75 },
+    ],
+    edges: [
+      { source: "sub_comm_1", target: "sub_comm_2", is_critical: true }
+    ]
+  }
+}
 
 // --- Globe mesh with custom shader ---
 function GlobeMesh() {
@@ -97,7 +165,6 @@ function Atmosphere() {
   )
 }
 
-// --- Platform Colors mapping for premium community themes ---
 const PLATFORM_COLORS: Record<string, string> = {
   reddit: '#ff4500',      // Red-Orange
   twitter: '#1da1f2',     // Cyan
@@ -108,7 +175,6 @@ const PLATFORM_COLORS: Record<string, string> = {
   default: '#6366f1',     // Indigo
 }
 
-// --- Deterministic hash offset helper to cluster sub-communities around base platform coordinates ---
 function getDeterministicOffset(id: string): [number, number] {
   let hash = 0
   for (let i = 0; i < id.length; i++) {
@@ -119,7 +185,6 @@ function getDeterministicOffset(id: string): [number, number] {
   return [latOffset, lonOffset]
 }
 
-// --- Animated/Pulsing Critical Path Edge or standard edge ---
 function PropagationEdge({ p1, p2, isCritical }: { p1: THREE.Vector3; p2: THREE.Vector3; isCritical: boolean }) {
   const lineRef = useRef<any>(null)
   
@@ -160,7 +225,6 @@ function PropagationEdge({ p1, p2, isCritical }: { p1: THREE.Vector3; p2: THREE.
   )
 }
 
-// --- Individual Sub-community Node with GraphSAGE influence glow ---
 function PropagationNode({ position, node, index }: any) {
   const meshRef = useRef<THREE.Mesh>(null)
   const [hovered, setHovered] = useState(false)
@@ -230,23 +294,37 @@ function PropagationNode({ position, node, index }: any) {
   )
 }
 
-// --- Propagation Graph Component rendering GNN results ---
-function PropagationGraph() {
+function PropagationGraph({ demo }: { demo?: boolean }) {
   const trends = useTrendStore(s => s.trends)
   const selectedTrendId = useTrendStore(s => s.selectedTrendId)
   
   const selectedTrend = useMemo(() => {
+    if (demo) {
+      return DEMO_TRENDS.find(t => t.id === selectedTrendId)
+    }
     return trends.find(t => t.id === selectedTrendId)
-  }, [trends, selectedTrendId])
+  }, [trends, selectedTrendId, demo])
 
-  if (!selectedTrend || !selectedTrend.propagationData) return null
+  if (!selectedTrend) return null
 
-  const { nodes, edges } = selectedTrend.propagationData
+  // Use demo propagation data if in demo mode
+  const propagationData = useMemo(() => {
+    if (demo) {
+      return getDemoPropagationData(selectedTrend.id)
+    }
+    return (selectedTrend as any).propagationData
+  }, [selectedTrend, demo])
+
+  if (!propagationData) return null
+
+  const { nodes, edges } = propagationData
   const nodePositions = new Map<string, THREE.Vector3>()
 
-  const nodesRender = nodes.map((node, i) => {
+  const basePlatform = selectedTrend.platforms?.[0] ?? 'default'
+  const baseCoords = PLATFORM_COORDS[basePlatform] || PLATFORM_COORDS.default
+
+  const nodesRender = nodes.map((node: any, i: number) => {
     const platform = node.platform || 'default'
-    const baseCoords = PLATFORM_COORDS[platform] || PLATFORM_COORDS.default
     const [latOffset, lonOffset] = getDeterministicOffset(node.id)
     const lat = baseCoords[0] + latOffset
     const lon = baseCoords[1] + lonOffset
@@ -263,7 +341,7 @@ function PropagationGraph() {
     )
   })
 
-  const edgesRender = edges.map((edge, i) => {
+  const edgesRender = edges.map((edge: any, i: number) => {
     const p1 = nodePositions.get(edge.source)
     const p2 = nodePositions.get(edge.target)
     if (!p1 || !p2) return null
@@ -334,7 +412,7 @@ function TrendNode({ position, color, size, trend, index }: any) {
               {trend.name}
             </div>
             <div style={{ color: '#94a3b8', marginTop: 2 }}>
-              Virality: {trend.virality_score}
+              Virality: {trend.virality_score}%
             </div>
           </div>
         </Html>
@@ -343,19 +421,22 @@ function TrendNode({ position, color, size, trend, index }: any) {
   )
 }
 
-// --- Trend Nodes ---
-function TrendNodes() {
-  const trends = useTrendStore(s => s.trends)
+function TrendNodes({ demo }: { demo?: boolean }) {
+  const storeTrends = useTrendStore(s => s.trends)
   const selectedTrendId = useTrendStore(s => s.selectedTrendId)
+
+  // Use demo trends if in demo mode
+  const trends = demo ? DEMO_TRENDS : storeTrends
 
   // Hide general trend nodes if a specific one is selected to focus on propagation paths
   if (selectedTrendId) return null
 
   return (
     <>
-      {trends.map((trend, i) => {
+      {trends.map((trend: any, i: number) => {
         const platform = trend.platforms?.[0] ?? 'default'
-        const [lat, lon] = PLATFORM_COORDS[platform] ?? PLATFORM_COORDS.default
+        const lat = trend.lat !== undefined ? trend.lat : (PLATFORM_COORDS[platform] ?? PLATFORM_COORDS.default)[0]
+        const lon = trend.lon !== undefined ? trend.lon : (PLATFORM_COORDS[platform] ?? PLATFORM_COORDS.default)[1]
         const pos = latLonToVec3(lat, lon, 1.01)
 
         const color =
@@ -382,7 +463,6 @@ function TrendNodes() {
   )
 }
 
-// --- Ambient particles ---
 function Particles({ count = 300 }) {
   const positions = useMemo(() => {
     const arr = new Float32Array(count * 3)
@@ -417,13 +497,45 @@ function Particles({ count = 300 }) {
   )
 }
 
-// --- Main export ---
+// CameraController component to animate globe focal targets on selection
+function CameraController({ demo }: { demo?: boolean }) {
+  const { camera } = useThree()
+  const selectedTrendId = useTrendStore(s => s.selectedTrendId)
+  const trends = useTrendStore(s => s.trends)
+
+  const activeTrends = demo ? DEMO_TRENDS : trends
+  const selectedTrend = useMemo(() => {
+    return activeTrends.find(t => t.id === selectedTrendId)
+  }, [activeTrends, selectedTrendId])
+
+  useFrame(() => {
+    if (selectedTrend) {
+      const platform = selectedTrend.platforms?.[0] ?? 'default'
+      const lat = selectedTrend.lat !== undefined ? selectedTrend.lat : (PLATFORM_COORDS[platform] ?? PLATFORM_COORDS.default)[0]
+      const lon = selectedTrend.lon !== undefined ? selectedTrend.lon : (PLATFORM_COORDS[platform] ?? PLATFORM_COORDS.default)[1]
+      const targetPos = latLonToVec3(lat, lon, 2.2) // camera distance 2.2
+      
+      camera.position.lerp(targetPos, 0.05)
+      camera.lookAt(0, 0, 0)
+    } else {
+      // Default camera posture when nothing is selected
+      const defaultPos = new THREE.Vector3(0, 0, 2.8)
+      camera.position.lerp(defaultPos, 0.05)
+      camera.lookAt(0, 0, 0)
+    }
+  })
+
+  return null
+}
+
 export default function TrendGlobe({
   interactive = true,
   opacity = 1,
+  demo = false,
 }: {
   interactive?: boolean
   opacity?: number
+  demo?: boolean
 }) {
   const [hasWebGL, setHasWebGL] = useState(true)
 
@@ -454,7 +566,6 @@ export default function TrendGlobe({
           position: 'relative',
         }}
       >
-        {/* Beautiful 2D SVG Globe Fallback for Non-WebGL/Headless Environments */}
         <svg
           viewBox="0 0 200 200"
           className="w-4/5 h-4/5 text-indigo-500/20 animate-[spin_120s_linear_infinite]"
@@ -465,7 +576,6 @@ export default function TrendGlobe({
           <circle cx="100" cy="100" r="40" fill="none" stroke="currentColor" strokeWidth="0.5" />
           <path d="M20,100 L180,100" stroke="currentColor" strokeWidth="0.5" />
           <path d="M100,20 L100,180" stroke="currentColor" strokeWidth="0.5" />
-          {/* pulsing nodes */}
           <circle cx="60" cy="60" r="4" fill="#10b981" className="animate-pulse" />
           <circle cx="60" cy="60" r="3" fill="#10b981" />
           <circle cx="140" cy="80" r="4" fill="#f59e0b" className="animate-pulse" />
@@ -509,15 +619,16 @@ export default function TrendGlobe({
         <Suspense fallback={null}>
           <GlobeMesh />
           <Atmosphere />
-          <TrendNodes />
-          <PropagationGraph />
+          <TrendNodes demo={demo} />
+          <PropagationGraph demo={demo} />
           <Particles />
+          <CameraController demo={demo} />
         </Suspense>
 
         <OrbitControls
           enableZoom={false}
           enablePan={false}
-          autoRotate
+          autoRotate={!useTrendStore.getState().selectedTrendId}
           autoRotateSpeed={0.4}
           minPolarAngle={Math.PI / 3}
           maxPolarAngle={(Math.PI * 2) / 3}

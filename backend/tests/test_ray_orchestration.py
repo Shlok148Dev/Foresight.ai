@@ -13,7 +13,8 @@ from app.services.ray_config import init_ray, shutdown_ray
 @pytest.fixture(scope="module", autouse=True)
 def setup_ray_cluster():
     """Ensure Ray is initialized for testing."""
-    init_ray()
+    if not init_ray():
+        pytest.skip("Ray cluster is not available or failed to initialize", allow_module_level=True)
     yield
     shutdown_ray()
 
