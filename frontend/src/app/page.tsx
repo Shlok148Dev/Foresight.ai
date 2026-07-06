@@ -420,7 +420,7 @@ export default function Home() {
                   <h3 className="text-2xl font-bold text-slate-100">Statistical Forecast</h3>
                   <p className="text-xs font-mono text-slate-500 uppercase tracking-widest">Based on real historical signal data</p>
                   <p className="text-slate-400 text-sm leading-relaxed pt-2">
-                    Six forecasting models (Prophet, ARIMA, LSTM, Transformer, ExponentialSmoothing, Theta) are fitted to the trend's actual signal volume history. The ensemble produces a 21-day forecast with confidence intervals, a predicted peak day, and a mainstream ETA.
+                    Six forecasting models (Prophet, ARIMA, LSTM, Transformer, ExponentialSmoothing, Theta) are fitted to the trend&apos;s actual signal volume history. The ensemble produces a 21-day forecast with confidence intervals, a predicted peak day, and a mainstream ETA.
                   </p>
                 </div>
                 
@@ -445,7 +445,7 @@ export default function Home() {
                   <h3 className="text-2xl font-bold text-slate-100">Agent Simulation</h3>
                   <p className="text-xs font-mono text-slate-500 uppercase tracking-widest">Based on synthetic social behavior</p>
                   <p className="text-slate-400 text-sm leading-relaxed pt-2">
-                    MiroFish spawns LLM-driven agents who read the trend's seed content and simulate how a social platform would react — posting, replying, and engaging. The virality coefficient is derived from engagement structure, participant diversity, and sentiment trajectory.
+                    MiroFish spawns LLM-driven agents who read the trend&apos;s seed content and simulate how a social platform would react — posting, replying, and engaging. The virality coefficient is derived from engagement structure, participant diversity, and sentiment trajectory.
                   </p>
                 </div>
 
@@ -477,7 +477,7 @@ export default function Home() {
 
             {/* Bottom Callout */}
             <div className="text-center mt-12 text-slate-400 text-sm italic max-w-lg mx-auto">
-              "Both engines run independently. Neither validates the other. You see both, and you decide."
+              {"\"Both engines run independently. Neither validates the other. You see both, and you decide.\""}
             </div>
 
           </div>

@@ -305,17 +305,16 @@ function PropagationGraph({ demo }: { demo?: boolean }) {
     return trends.find(t => t.id === selectedTrendId)
   }, [trends, selectedTrendId, demo])
 
-  if (!selectedTrend) return null
-
   // Use demo propagation data if in demo mode
   const propagationData = useMemo(() => {
+    if (!selectedTrend) return null
     if (demo) {
       return getDemoPropagationData(selectedTrend.id)
     }
     return (selectedTrend as any).propagationData
   }, [selectedTrend, demo])
 
-  if (!propagationData) return null
+  if (!selectedTrend || !propagationData) return null
 
   const { nodes, edges } = propagationData
   const nodePositions = new Map<string, THREE.Vector3>()
