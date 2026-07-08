@@ -2,9 +2,11 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 
 export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
+  const pathname = usePathname();
 
   useEffect(() => {
     const handleScroll = () => {
@@ -13,6 +15,16 @@ export default function Navbar() {
     window.addEventListener('scroll', handleScroll);
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
+
+  const handleScrollTo = (id: string) => (e: React.MouseEvent) => {
+    if (pathname === '/') {
+      e.preventDefault();
+      const el = document.getElementById(id);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth' });
+      }
+    }
+  };
 
   return (
     <nav
@@ -38,19 +50,21 @@ export default function Navbar() {
             Dashboard
           </Link>
           <Link
-            href="/dashboard"
+            href={pathname === '/' ? '#pipeline' : '/dashboard'}
+            onClick={handleScrollTo('pipeline')}
             className="text-sm font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition-colors duration-200"
           >
             Trends
           </Link>
           <Link
-            href="/dashboard"
+            href={pathname === '/' ? '#demo' : '/dashboard'}
+            onClick={handleScrollTo('demo')}
             className="text-sm font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition-colors duration-200"
           >
             Propagation
           </Link>
           <Link
-            href="/dashboard"
+            href="/api-docs"
             className="text-sm font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition-colors duration-200"
           >
             API

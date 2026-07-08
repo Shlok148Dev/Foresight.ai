@@ -298,7 +298,7 @@ export default function Home() {
         </section>
 
         {/* SECTION 3 — LIVE DEMO VISUALIZATION */}
-        <section className="py-24 md:py-32 border-t border-indigo-500/10 relative z-10 bg-[#050508]">
+        <section id="demo" className="py-24 md:py-32 border-t border-indigo-500/10 relative z-10 bg-[#050508]">
           <PageContainer>
             
             {/* Title / Header */}
