@@ -83,13 +83,13 @@ async def lifespan(app: FastAPI):
     await init_db()
     await kafka_producer.start()
 
-    # Warm up FAISS index
+    # Warm up FAISS index in background to prevent blocking server launch
     try:
         from app.services.embeddings import faiss_index_service
-
-        await faiss_index_service.warmup()
+        import asyncio
+        asyncio.create_task(faiss_index_service.warmup())
     except Exception as e:
-        logger.error(f"Failed to run embeddings warmup: {e}")
+        logger.error(f"Failed to run embeddings warmup background task: {e}")
 
     # Wire and start ingestion and consumer services
     from app.services.connectors.orchestrator import ingestion_orchestrator

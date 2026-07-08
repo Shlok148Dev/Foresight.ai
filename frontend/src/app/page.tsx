@@ -7,6 +7,7 @@ import PageTransition from '@/components/motion/PageTransition';
 import dynamic from 'next/dynamic';
 import { useEffect, useState, useRef } from 'react';
 import { useTrendStore } from '@/store/trends';
+import { PageContainer } from '@/components/layout/PageContainer';
 import {
   Radio,
   BrainCircuit,
@@ -105,7 +106,7 @@ export default function Home() {
       <div className="min-h-screen bg-[#050508] text-slate-100 relative overflow-hidden font-sans selection:bg-indigo-500/30 selection:text-white grain">
         
         {/* SECTION 1 — HERO */}
-        <section className="relative min-h-screen flex items-center justify-start px-6 md:px-12 lg:px-20 max-w-7xl mx-auto z-10 overflow-hidden">
+        <section className="relative min-h-screen flex items-center justify-start z-10 overflow-hidden py-24 md:py-32">
           
           {/* Large Fixed Background Globe */}
           <div className="absolute right-0 top-0 w-full lg:w-[55vw] h-full z-0 pointer-events-none select-none opacity-[0.22] lg:opacity-[0.35]">
@@ -117,81 +118,83 @@ export default function Home() {
           <div className="absolute bottom-0 right-[-10%] w-[50%] h-[50%] bg-purple-600/5 rounded-full blur-[140px] pointer-events-none"></div>
           <div className="absolute inset-0 grid-bg opacity-[0.15] pointer-events-none"></div>
 
-          {/* Left Text Column */}
-          <motion.div
-            variants={containerVariants}
-            initial="hidden"
-            animate="visible"
-            className="w-full max-w-[580px] flex flex-col justify-center items-start text-left gap-6 relative z-10 pt-20"
-          >
-            {/* Eyebrow */}
+          <PageContainer>
+            {/* Left Text Column */}
             <motion.div
-              variants={itemVariants}
-              className="inline-flex items-center gap-2 font-mono text-xs tracking-[0.25em] text-indigo-400 uppercase"
+              variants={containerVariants}
+              initial="hidden"
+              animate="visible"
+              className="w-full max-w-[580px] flex flex-col justify-center items-start text-left gap-6 relative z-10 pt-20"
             >
-              <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 pulse-dot" />
-              Signal Intelligence Platform
-              <span className="inline-block w-1.5 h-3 bg-indigo-400 animate-pulse ml-0.5" />
-            </motion.div>
-
-            {/* Title */}
-            <motion.h1
-              variants={itemVariants}
-              className="text-5xl sm:text-6xl lg:text-7xl font-extrabold tracking-tight leading-[1.08]"
-            >
-              Predict trends <br />
-              <span className="bg-gradient-to-r from-indigo-400 via-violet-400 to-indigo-300 bg-clip-text text-transparent">
-                before they happen.
-              </span>
-            </motion.h1>
-
-            {/* Subheading */}
-            <motion.p
-              variants={itemVariants}
-              className="text-slate-400 text-lg leading-relaxed max-w-lg"
-            >
-              Foresight monitors 50+ platforms and gives you 1–3 weeks of advance warning before a trend reaches mainstream — powered by a 6-model ensemble and agent-based social simulation.
-            </motion.p>
-
-            {/* CTA row */}
-            <motion.div
-              variants={itemVariants}
-              className="flex flex-col sm:flex-row gap-4 w-full sm:w-auto mt-2"
-            >
-              <Link
-                href="/signup"
-                className="inline-flex items-center justify-center bg-indigo-600 hover:bg-indigo-500 text-white font-medium py-3.5 px-8 rounded-xl transition-all duration-300 hover:shadow-[0_0_40px_rgba(99,102,241,0.4)] text-sm gap-2"
+              {/* Eyebrow */}
+              <motion.div
+                variants={itemVariants}
+                className="inline-flex items-center gap-2 font-mono text-xs tracking-[0.25em] text-indigo-400 uppercase"
               >
-                Start detecting trends
-                <ArrowRight className="w-4 h-4" />
-              </Link>
-              <a
-                href="#pipeline"
-                onClick={scrollToPipeline}
-                className="inline-flex items-center justify-center bg-[#0c0c14]/40 hover:bg-[#0c0c14]/80 border border-indigo-500/15 hover:border-indigo-500/30 text-slate-300 font-medium py-3.5 px-8 rounded-xl backdrop-blur-md transition-all duration-300 text-sm"
-              >
-                See how it works
-              </a>
-            </motion.div>
+                <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 pulse-dot" />
+                Signal Intelligence Platform
+                <span className="inline-block w-1.5 h-3 bg-indigo-400 animate-pulse ml-0.5" />
+              </motion.div>
 
-            {/* Social proof strip */}
-            <motion.div
-              variants={itemVariants}
-              className="flex flex-col gap-3 mt-6 border-t border-indigo-500/10 pt-6 w-full"
-            >
-              <span className="text-[10px] font-semibold text-slate-500 tracking-wider uppercase font-mono">
-                Tracking emerging signals across major channels
-              </span>
-              <div className="flex flex-wrap items-center gap-6 opacity-30">
-                <span className="font-mono text-xs font-bold hover:opacity-100 transition-opacity">REDDIT</span>
-                <span className="font-mono text-xs font-bold hover:opacity-100 transition-opacity">TWITTER</span>
-                <span className="font-mono text-xs font-bold hover:opacity-100 transition-opacity">HACKERNEWS</span>
-                <span className="font-mono text-xs font-bold hover:opacity-100 transition-opacity">DISCORD</span>
-                <span className="font-mono text-xs font-bold hover:opacity-100 transition-opacity">YOUTUBE</span>
-                <span className="font-mono text-xs font-bold hover:opacity-100 transition-opacity">TIKTOK</span>
-              </div>
+              {/* Title */}
+              <motion.h1
+                variants={itemVariants}
+                className="text-5xl sm:text-6xl lg:text-7xl font-extrabold tracking-tight leading-[1.08]"
+              >
+                Predict trends <br />
+                <span className="bg-gradient-to-r from-indigo-400 via-violet-400 to-indigo-300 bg-clip-text text-transparent">
+                  before they happen.
+                </span>
+              </motion.h1>
+
+              {/* Subheading */}
+              <motion.p
+                variants={itemVariants}
+                className="text-slate-400 text-lg leading-relaxed max-w-lg"
+              >
+                Foresight monitors 50+ platforms and gives you 1–3 weeks of advance warning before a trend reaches mainstream — powered by a 6-model ensemble and agent-based social simulation.
+              </motion.p>
+
+              {/* CTA row */}
+              <motion.div
+                variants={itemVariants}
+                className="flex flex-col sm:flex-row gap-4 w-full sm:w-auto mt-2"
+              >
+                <Link
+                  href="/signup"
+                  className="inline-flex items-center justify-center bg-indigo-600 hover:bg-indigo-500 text-white font-medium py-3.5 px-8 rounded-xl transition-all duration-300 hover:shadow-[0_0_40px_rgba(99,102,241,0.4)] text-sm gap-2"
+                >
+                  Start detecting trends
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+                <a
+                  href="#pipeline"
+                  onClick={scrollToPipeline}
+                  className="inline-flex items-center justify-center bg-[#0c0c14]/40 hover:bg-[#0c0c14]/80 border border-indigo-500/15 hover:border-indigo-500/30 text-slate-300 font-medium py-3.5 px-8 rounded-xl backdrop-blur-md transition-all duration-300 text-sm"
+                >
+                  See how it works
+                </a>
+              </motion.div>
+
+              {/* Social proof strip */}
+              <motion.div
+                variants={itemVariants}
+                className="flex flex-col gap-3 mt-6 border-t border-indigo-500/10 pt-6 w-full"
+              >
+                <span className="text-[10px] font-semibold text-slate-500 tracking-wider uppercase font-mono">
+                  Tracking emerging signals across major channels
+                </span>
+                <div className="flex flex-wrap items-center gap-6 opacity-30">
+                  <span className="font-mono text-xs font-bold hover:opacity-100 transition-opacity">REDDIT</span>
+                  <span className="font-mono text-xs font-bold hover:opacity-100 transition-opacity">TWITTER</span>
+                  <span className="font-mono text-xs font-bold hover:opacity-100 transition-opacity">HACKERNEWS</span>
+                  <span className="font-mono text-xs font-bold hover:opacity-100 transition-opacity">DISCORD</span>
+                  <span className="font-mono text-xs font-bold hover:opacity-100 transition-opacity">YOUTUBE</span>
+                  <span className="font-mono text-xs font-bold hover:opacity-100 transition-opacity">TIKTOK</span>
+                </div>
+              </motion.div>
             </motion.div>
-          </motion.div>
+          </PageContainer>
 
           {/* Scroll indicator */}
           <div className="absolute bottom-8 left-1/2 -translate-x-1/2 opacity-40 animate-bounce hidden md:block">
@@ -200,8 +203,8 @@ export default function Home() {
         </section>
 
         {/* SECTION 2 — HOW IT WORKS (THE PIPELINE) */}
-        <section id="pipeline" ref={pipelineRef} className="py-28 px-6 border-t border-indigo-500/10 bg-[#07070b]/60 relative z-10">
-          <div className="max-w-7xl mx-auto">
+        <section id="pipeline" ref={pipelineRef} className="py-24 md:py-32 border-t border-indigo-500/10 bg-[#07070b]/60 relative z-10">
+          <PageContainer>
             
             {/* Header */}
             <div className="text-center mb-20">
@@ -212,10 +215,10 @@ export default function Home() {
             </div>
 
             {/* Pipeline steps container */}
-            <div className="relative grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div className="relative grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
               
               {/* Animated connector dashed line */}
-              <div className="absolute top-[28%] left-[10%] right-[10%] h-0.5 border-t border-dashed border-indigo-500/25 hidden lg:block z-0 overflow-hidden">
+              <div className="absolute top-[28%] left-[10%] right-[10%] h-0.5 border-t border-dashed border-indigo-500/25 hidden md:block z-0 overflow-hidden">
                 <motion.div
                   initial={{ x: '-100%' }}
                   animate={drawConnector ? { x: '100%' } : {}}
@@ -230,7 +233,7 @@ export default function Home() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.5 }}
-                className="glass-panel p-8 rounded-2xl border border-indigo-500/10 relative z-10 flex flex-col justify-between group min-h-[320px]"
+                className="glass-panel p-8 rounded-2xl border border-indigo-500/10 relative z-10 flex flex-col group h-full"
               >
                 <div>
                   <div className="flex justify-between items-start mb-6">
@@ -252,7 +255,7 @@ export default function Home() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.5, delay: 0.15 }}
-                className="glass-panel p-8 rounded-2xl border border-indigo-500/10 relative z-10 flex flex-col justify-between group min-h-[320px]"
+                className="glass-panel p-8 rounded-2xl border border-indigo-500/10 relative z-10 flex flex-col group h-full"
               >
                 <div>
                   <div className="flex justify-between items-start mb-6">
@@ -274,7 +277,7 @@ export default function Home() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.5, delay: 0.3 }}
-                className="glass-panel p-8 rounded-2xl border border-indigo-500/10 relative z-10 flex flex-col justify-between group min-h-[320px]"
+                className="glass-panel p-8 rounded-2xl border border-indigo-500/10 relative z-10 flex flex-col group h-full"
               >
                 <div>
                   <div className="flex justify-between items-start mb-6">
@@ -291,12 +294,12 @@ export default function Home() {
               </motion.div>
 
             </div>
-          </div>
+          </PageContainer>
         </section>
 
         {/* SECTION 3 — LIVE DEMO VISUALIZATION */}
-        <section className="py-28 px-6 border-t border-indigo-500/10 relative z-10 bg-[#050508]">
-          <div className="max-w-7xl mx-auto">
+        <section className="py-24 md:py-32 border-t border-indigo-500/10 relative z-10 bg-[#050508]">
+          <PageContainer>
             
             {/* Title / Header */}
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-10 gap-4">
@@ -390,12 +393,12 @@ export default function Home() {
               </div>
 
             </div>
-          </div>
+          </PageContainer>
         </section>
 
         {/* SECTION 4 — DUAL ENGINE EXPLANATION */}
-        <section className="py-28 px-6 border-t border-indigo-500/10 bg-[#07070b]/60 relative z-10">
-          <div className="max-w-7xl mx-auto">
+        <section className="py-24 md:py-32 border-t border-indigo-500/10 bg-[#07070b]/60 relative z-10">
+          <PageContainer>
             
             {/* Header */}
             <div className="text-center mb-20 max-w-2xl mx-auto">
@@ -409,10 +412,10 @@ export default function Home() {
             </div>
 
             {/* Grid */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-stretch">
               
               {/* Card 1: Empirical Engine */}
-              <div className="glass-panel p-8 rounded-3xl border border-indigo-500/10 flex flex-col justify-between min-h-[480px]">
+              <div className="glass-panel p-8 rounded-3xl border border-indigo-500/10 flex flex-col justify-between h-full">
                 <div className="space-y-4">
                   <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-300 text-xs font-mono tracking-wider uppercase">
                     ENGINE A
@@ -425,7 +428,7 @@ export default function Home() {
                 </div>
                 
                 {/* SVG Visual */}
-                <div className="h-28 w-full border border-indigo-500/10 rounded-xl bg-[#050508]/60 p-4 mt-6 flex items-center justify-center overflow-hidden">
+                <div className="h-32 w-full border border-indigo-500/10 rounded-xl bg-[#050508]/60 p-4 mt-auto flex items-center justify-center overflow-hidden">
                   <svg className="w-full h-full text-indigo-500/40" viewBox="0 0 400 80">
                     <path d="M 10 70 Q 100 70 150 50 T 250 20 T 350 40" fill="none" stroke="currentColor" strokeWidth="2" />
                     {/* Shading area */}
@@ -437,7 +440,7 @@ export default function Home() {
               </div>
 
               {/* Card 2: Simulation Engine */}
-              <div className="glass-panel p-8 rounded-3xl border border-indigo-500/10 flex flex-col justify-between min-h-[480px]">
+              <div className="glass-panel p-8 rounded-3xl border border-indigo-500/10 flex flex-col justify-between h-full">
                 <div className="space-y-4">
                   <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-500/10 border border-purple-500/20 text-purple-300 text-xs font-mono tracking-wider uppercase">
                     ENGINE B
@@ -450,7 +453,7 @@ export default function Home() {
                 </div>
 
                 {/* SVG Visual */}
-                <div className="h-28 w-full border border-indigo-500/10 rounded-xl bg-[#050508]/60 p-4 mt-6 flex items-center justify-center overflow-hidden">
+                <div className="h-32 w-full border border-indigo-500/10 rounded-xl bg-[#050508]/60 p-4 mt-auto flex items-center justify-center overflow-hidden">
                   <svg className="w-full h-full text-purple-500/40" viewBox="0 0 400 80">
                     <circle cx="50" cy="40" r="4" fill="currentColor" />
                     <circle cx="120" cy="25" r="5" fill="#a855f7" />
@@ -480,12 +483,12 @@ export default function Home() {
               {"\"Both engines run independently. Neither validates the other. You see both, and you decide.\""}
             </div>
 
-          </div>
+          </PageContainer>
         </section>
 
         {/* SECTION 5 — HONEST CAPABILITIES SECTION */}
-        <section className="py-28 px-6 border-t border-indigo-500/10 bg-[#050508] relative z-10">
-          <div className="max-w-7xl mx-auto">
+        <section className="py-24 md:py-32 border-t border-indigo-500/10 bg-[#050508] relative z-10">
+          <PageContainer>
             
             {/* Section grid */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-12 text-left">
@@ -525,100 +528,104 @@ export default function Home() {
 
             </div>
 
-          </div>
+          </PageContainer>
         </section>
 
         {/* SECTION 6 — CTA FOOTER */}
-        <section className="py-32 px-6 border-t border-indigo-500/10 relative z-10 bg-[#07070b]/60 overflow-hidden">
+        <section className="py-24 md:py-32 border-t border-indigo-500/10 relative z-10 bg-[#07070b]/60 overflow-hidden">
           {/* Visual glow backdrop */}
           <div className="absolute top-[50%] left-[50%] -translate-x-1/2 -translate-y-1/2 w-[350px] h-[350px] bg-indigo-600/10 rounded-full blur-[100px] pointer-events-none"></div>
 
-          <div className="max-w-4xl mx-auto text-center relative z-10 space-y-6">
-            <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-slate-100">
-              Start detecting signals before they surface.
-            </h2>
-            <p className="text-slate-400 text-base max-w-md mx-auto">
-              Free tier includes 5 trend alerts per day. <br /> No credit card required.
-            </p>
-            
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
-              <Link
-                href="/signup"
-                className="w-full sm:w-auto inline-flex items-center justify-center bg-indigo-600 hover:bg-indigo-500 text-white font-medium py-3.5 px-8 rounded-xl transition-all duration-300 hover:shadow-[0_0_45px_rgba(99,102,241,0.45)] text-sm gap-2"
-              >
-                Create free account
-                <ArrowRight className="w-4 h-4" />
-              </Link>
-              <Link
-                href="/api-docs"
-                className="w-full sm:w-auto inline-flex items-center justify-center bg-[#0c0c14]/40 hover:bg-[#0c0c14]/80 border border-indigo-500/15 hover:border-indigo-500/30 text-slate-300 font-medium py-3.5 px-8 rounded-xl backdrop-blur-md transition-all duration-300 text-sm gap-2"
-              >
-                <BookOpen className="w-4 h-4" />
-                View API documentation
-              </Link>
+          <PageContainer>
+            <div className="max-w-4xl mx-auto text-center relative z-10 space-y-6">
+              <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-slate-100">
+                Start detecting signals before they surface.
+              </h2>
+              <p className="text-slate-400 text-base max-w-md mx-auto">
+                Free tier includes 5 trend alerts per day. <br /> No credit card required.
+              </p>
+              
+              <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
+                <Link
+                  href="/signup"
+                  className="w-full sm:w-auto inline-flex items-center justify-center bg-indigo-600 hover:bg-indigo-500 text-white font-medium py-3.5 px-8 rounded-xl transition-all duration-300 hover:shadow-[0_0_45px_rgba(99,102,241,0.45)] text-sm gap-2"
+                >
+                  Create free account
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+                <Link
+                  href="/api-docs"
+                  className="w-full sm:w-auto inline-flex items-center justify-center bg-[#0c0c14]/40 hover:bg-[#0c0c14]/80 border border-indigo-500/15 hover:border-indigo-500/30 text-slate-300 font-medium py-3.5 px-8 rounded-xl backdrop-blur-md transition-all duration-300 text-sm gap-2"
+                >
+                  <BookOpen className="w-4 h-4" />
+                  View API documentation
+                </Link>
+              </div>
             </div>
-          </div>
+          </PageContainer>
         </section>
 
         {/* FOOTER */}
-        <footer className="border-t border-indigo-500/10 bg-[#050508] py-16 px-6 relative z-10">
-          <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-12 gap-10">
-            
-            {/* Brand column (5 cols) */}
-            <div className="md:col-span-5 space-y-4">
-              <Link href="/" className="inline-flex items-center gap-2 group">
-                <span className="font-mono tracking-widest text-lg font-bold text-indigo-400 transition-colors duration-200 group-hover:text-indigo-300">
-                  FORESIGHT
-                </span>
-                <div className="w-2.5 h-2.5 rounded-full bg-indigo-400 pulse-dot" />
-              </Link>
-              <p className="text-slate-400 text-sm max-w-sm">
-                Next-generation signal intelligence command center monitoring social dynamics and forecasting global semantic trajectories.
-              </p>
+        <footer className="border-t border-indigo-500/10 bg-[#050508] py-24 md:py-32 relative z-10">
+          <PageContainer>
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-10">
+              
+              {/* Brand column (5 cols) */}
+              <div className="md:col-span-5 space-y-4">
+                <Link href="/" className="inline-flex items-center gap-2 group">
+                  <span className="font-mono tracking-widest text-lg font-bold text-indigo-400 transition-colors duration-200 group-hover:text-indigo-300">
+                    FORESIGHT
+                  </span>
+                  <div className="w-2.5 h-2.5 rounded-full bg-indigo-400 pulse-dot" />
+                </Link>
+                <p className="text-slate-400 text-sm max-w-sm">
+                  Next-generation signal intelligence command center monitoring social dynamics and forecasting global semantic trajectories.
+                </p>
+              </div>
+
+              {/* Links column 1 (Product) */}
+              <div className="md:col-span-2 space-y-3">
+                <div className="text-xs font-bold font-mono tracking-widest text-slate-500 uppercase">Product</div>
+                <ul className="space-y-2 text-sm text-slate-400">
+                  <li><Link href="/dashboard" className="hover:text-indigo-400 transition-colors">Dashboard</Link></li>
+                  <li><Link href="/feed" className="hover:text-indigo-400 transition-colors">Live Feed</Link></li>
+                  <li><Link href="/search" className="hover:text-indigo-400 transition-colors">Global Search</Link></li>
+                </ul>
+              </div>
+
+              {/* Links column 2 (Developers) */}
+              <div className="md:col-span-2 space-y-3">
+                <div className="text-xs font-bold font-mono tracking-widest text-slate-500 uppercase">Developers</div>
+                <ul className="space-y-2 text-sm text-slate-400">
+                  <li><Link href="/api-docs" className="hover:text-indigo-400 transition-colors">API Docs</Link></li>
+                  <li><Link href="/status" className="hover:text-indigo-400 transition-colors">System Status</Link></li>
+                  <li><a href="https://github.com/Shlok148Dev/Foresight.ai" className="hover:text-indigo-400 transition-colors">GitHub</a></li>
+                </ul>
+              </div>
+
+              {/* Links column 3 (Company) */}
+              <div className="md:col-span-3 space-y-3">
+                <div className="text-xs font-bold font-mono tracking-widest text-slate-500 uppercase">Company</div>
+                <ul className="space-y-2 text-sm text-slate-400">
+                  <li><Link href="/about" className="hover:text-indigo-400 transition-colors">About Us</Link></li>
+                  <li><Link href="/privacy" className="hover:text-indigo-400 transition-colors">Privacy Policy</Link></li>
+                  <li><Link href="/terms" className="hover:text-indigo-400 transition-colors">Terms of Service</Link></li>
+                </ul>
+              </div>
+
             </div>
 
-            {/* Links column 1 (Product) */}
-            <div className="md:col-span-2 space-y-3">
-              <div className="text-xs font-bold font-mono tracking-widest text-slate-500 uppercase">Product</div>
-              <ul className="space-y-2 text-sm text-slate-400">
-                <li><Link href="/dashboard" className="hover:text-indigo-400 transition-colors">Dashboard</Link></li>
-                <li><Link href="/feed" className="hover:text-indigo-400 transition-colors">Live Feed</Link></li>
-                <li><Link href="/search" className="hover:text-indigo-400 transition-colors">Global Search</Link></li>
-              </ul>
+            {/* Bottom Bar */}
+            <div className="border-t border-indigo-500/5 pt-8 mt-12 flex flex-col sm:flex-row justify-between items-center text-xs text-slate-500 gap-4">
+              <div>
+                © 2026 Foresight AI · Built by Shlok Tiwari
+              </div>
+              <div className="flex gap-4">
+                <a href="#" className="hover:text-slate-400 transition-colors">Status</a>
+                <a href="#" className="hover:text-slate-400 transition-colors">Security</a>
+              </div>
             </div>
-
-            {/* Links column 2 (Developers) */}
-            <div className="md:col-span-2 space-y-3">
-              <div className="text-xs font-bold font-mono tracking-widest text-slate-500 uppercase">Developers</div>
-              <ul className="space-y-2 text-sm text-slate-400">
-                <li><Link href="/api-docs" className="hover:text-indigo-400 transition-colors">API Docs</Link></li>
-                <li><Link href="/status" className="hover:text-indigo-400 transition-colors">System Status</Link></li>
-                <li><a href="https://github.com/Shlok148Dev/Foresight.ai" className="hover:text-indigo-400 transition-colors">GitHub</a></li>
-              </ul>
-            </div>
-
-            {/* Links column 3 (Company) */}
-            <div className="md:col-span-3 space-y-3">
-              <div className="text-xs font-bold font-mono tracking-widest text-slate-500 uppercase">Company</div>
-              <ul className="space-y-2 text-sm text-slate-400">
-                <li><Link href="/about" className="hover:text-indigo-400 transition-colors">About Us</Link></li>
-                <li><Link href="/privacy" className="hover:text-indigo-400 transition-colors">Privacy Policy</Link></li>
-                <li><Link href="/terms" className="hover:text-indigo-400 transition-colors">Terms of Service</Link></li>
-              </ul>
-            </div>
-
-          </div>
-
-          {/* Bottom Bar */}
-          <div className="max-w-7xl mx-auto border-t border-indigo-500/5 pt-8 mt-12 flex flex-col sm:flex-row justify-between items-center text-xs text-slate-500 gap-4">
-            <div>
-              © 2026 Foresight AI · Built by Shlok Tiwari
-            </div>
-            <div className="flex gap-4">
-              <a href="#" className="hover:text-slate-400 transition-colors">Status</a>
-              <a href="#" className="hover:text-slate-400 transition-colors">Security</a>
-            </div>
-          </div>
+          </PageContainer>
         </footer>
 
       </div>

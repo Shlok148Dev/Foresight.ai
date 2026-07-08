@@ -181,7 +181,9 @@ class FAISSIndexService:
 
         try:
             async with async_session_factory() as session:
-                result = await session.execute(select(Signal))
+                result = await session.execute(
+                    select(Signal).order_by(Signal.created_at.desc()).limit(100)
+                )
                 signals = result.scalars().all()
 
             embeddings = []

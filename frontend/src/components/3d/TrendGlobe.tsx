@@ -103,7 +103,7 @@ function GlobeMesh() {
       uniform float uTime;
 
       void main() {
-        vec3 baseColor = vec3(0.02, 0.02, 0.1);
+        vec3 baseColor = vec3(0.004, 0.004, 0.02);
 
         // Grid lines
         float gridX = abs(sin(vUv.x * 80.0));
@@ -111,7 +111,7 @@ function GlobeMesh() {
         float grid  = max(
           step(0.97, gridX),
           step(0.97, gridY)
-        ) * 0.06;
+        ) * 0.25;
 
         // Fresnel glow on edges
         vec3 viewDir = normalize(cameraPosition - vPosition);
@@ -120,7 +120,7 @@ function GlobeMesh() {
 
         vec3 col = baseColor
           + grid * glowColor
-          + fresnel * glowColor * 0.6;
+          + fresnel * glowColor * 1.5;
 
         gl_FragColor = vec4(col, 0.95);
       }
@@ -256,7 +256,7 @@ function PropagationNode({ position, node, index }: any) {
       <meshStandardMaterial
         color={color}
         emissive={color}
-        emissiveIntensity={hovered ? 2.5 : 0.6 + (node.influence || 0.5) * 1.4}
+        emissiveIntensity={hovered ? 4.0 : 1.5 + (node.influence || 0.5) * 2.0}
         transparent
         opacity={0.9}
       />
@@ -391,7 +391,7 @@ function TrendNode({ position, color, size, trend, index }: any) {
       <meshStandardMaterial
         color={color}
         emissive={color}
-        emissiveIntensity={hovered ? 2 : 0.8}
+        emissiveIntensity={hovered ? 4.0 : 2.2}
         transparent
         opacity={0.9}
       />
@@ -603,15 +603,15 @@ export default function TrendGlobe({
         dpr={[1, 2]}
         style={{ background: 'transparent' }}
       >
-        <ambientLight intensity={0.15} />
+        <ambientLight intensity={0.3} />
         <pointLight
           position={[5, 5, 5]}
-          intensity={0.6}
+          intensity={1.2}
           color="#6366f1"
         />
         <pointLight
           position={[-5, -3, -5]}
-          intensity={0.3}
+          intensity={0.6}
           color="#8b5cf6"
         />
 
@@ -636,9 +636,9 @@ export default function TrendGlobe({
 
         <EffectComposer>
           <Bloom
-            luminanceThreshold={0.15}
+            luminanceThreshold={0.05}
             luminanceSmoothing={0.9}
-            intensity={1.2}
+            intensity={2.5}
           />
         </EffectComposer>
       </Canvas>
