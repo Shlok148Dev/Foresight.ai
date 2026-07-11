@@ -1,271 +1,199 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
-import { Search as SearchIcon, TrendingUp, Radio, ExternalLink, Activity, Users, ArrowRight } from "lucide-react";
-import { Sidebar } from "@/components";
-import { useAuth } from "@/hooks/useAuth";
+import Link from "next/link";
+import Navbar from "@/components/nav/Navbar";
+import PageTransition from "@/components/motion/PageTransition";
+import { PageContainer } from "@/components/layout/PageContainer";
+import SignalLogEntry from "@/components/radar/SignalLogEntry";
 import { useSearch } from "@/hooks/useSignals";
-import { staggerContainer, staggerItem } from "@/lib/animations";
+import { Search as SearchIcon, Terminal, Command } from "lucide-react";
 
 export default function SearchPage() {
   const router = useRouter();
-  const { user, loadUser, token } = useAuth();
-
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
-  const [activeTab, setActiveTab] = useState<"detections" | "signals">("detections");
-  const [selectedDetection, setSelectedDetection] = useState<any | null>(null);
+  const [showCmdPalette, setShowCmdPalette] = useState(false);
 
-  /* Debounce search input */
+  // Debounce search input
   useEffect(() => {
     const handler = setTimeout(() => setDebouncedQuery(query), 300);
     return () => clearTimeout(handler);
   }, [query]);
 
-  /* Fetch results */
-  const { data, isLoading } = useSearch(debouncedQuery);
+  // Fetch results
+  const { data: searchResults, isLoading } = useSearch(debouncedQuery);
 
-  /* Auth guard */
+  // Keyboard listener for Cmd+K / Ctrl+K
   useEffect(() => {
-    if (!token) {
-      router.push("/login");
-    }
-  }, [token, router]);
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === "k") {
+        e.preventDefault();
+        setShowCmdPalette((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
 
-  const detections = data?.detections || [];
-  const signals = data?.signals || [];
+  const results = useMemo(() => {
+    if (!debouncedQuery) return [];
+    
+    // Convert API results to UI format
+    const detections = searchResults?.detections || [];
+    return detections.map((d: any) => {
+      const stage = d.stage === "peaking" || d.stage === "accelerating" ? "trending" : (d.stage === "declining" ? "declining" : "emerging");
+      return {
+        id: String(d.id),
+        topic: d.topic,
+        stage,
+        momentum: d.metadata?.virality_score || Math.floor(d.velocity * 10) || 75,
+        first_seen: d.first_seen,
+      };
+    });
+  }, [searchResults, debouncedQuery]);
 
   return (
-    <div className="bg-background text-on-surface antialiased min-h-screen flex flex-col md:flex-row font-body-md selection:bg-primary-container selection:text-on-primary-container">
-      <Sidebar />
+    <PageTransition>
+      <Navbar />
 
-      {/* TopAppBar (Mobile & Desktop) */}
-      <header className="fixed top-0 left-0 md:left-[240px] right-0 h-16 z-30 glass-panel border-b border-outline-variant px-lg flex justify-between items-center transition-all duration-200">
-        <div className="flex items-center md:hidden">
-          <h1 className="font-headline-sm text-headline-sm font-bold text-primary">Foresight</h1>
-        </div>
-        <div className="hidden md:flex flex-1 max-w-xl mx-auto">
-           {/* Header space */}
-        </div>
-      </header>
-
-      {/* Main Content Canvas */}
-      <main className="flex-1 md:ml-[240px] pt-24 px-md md:px-xl pb-xxl flex flex-col gap-lg max-w-container-max mx-auto w-full">
+      <div className="min-h-screen bg-[#050508] text-slate-100 pb-24 relative overflow-hidden font-sans selection:bg-indigo-500/30 selection:text-white grain">
         
-        {/* Search Section */}
-        <section className="w-full flex flex-col md:flex-row gap-md items-center mb-md">
-          <div className="relative w-full">
-            <SearchIcon className="absolute left-md top-1/2 transform -translate-y-1/2 text-on-surface-variant w-5 h-5" />
-            <input 
-              type="text"
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                if (selectedDetection) setSelectedDetection(null); // Clear selection on new search
-              }}
-              className="w-full bg-surface border border-outline-variant text-on-surface rounded-lg pl-xl pr-md py-lg font-body-lg text-lg focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition-all placeholder:text-on-surface-variant"
-              placeholder="Search trend topics, descriptions, keywords or raw signals..."
-            />
-          </div>
-          <button className="btn-primary font-body-md px-xl py-lg w-full md:w-auto whitespace-nowrap font-semibold rounded-lg h-[60px]">
-            Analyze
-          </button>
-        </section>
+        <PageContainer>
+          {/* Centered Search console */}
+          <div className="pt-32 max-w-2xl mx-auto space-y-8 animate-signal-fade-in">
+            
+            <div className="text-center space-y-2">
+              <span className="text-[10px] font-mono text-indigo-400 font-bold uppercase tracking-[0.25em]">
+                GLOBAL RADAR SEARCH
+              </span>
+              <h1 className="text-2xl sm:text-4xl font-extrabold text-slate-100 tracking-tight">
+                Target Trend Telemetry
+              </h1>
+            </div>
 
-        <AnimatePresence mode="wait">
-          {selectedDetection ? (
-            /* --- DETAIL BENTO GRID (Stitch Design) --- */
-            <motion.div 
-              key="detail-view"
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -20 }}
-              className="space-y-lg w-full"
-            >
-              <button 
-                onClick={() => setSelectedDetection(null)}
-                className="flex items-center gap-2 text-on-surface-variant hover:text-primary transition-colors text-sm font-semibold mb-4"
-              >
-                ← Back to Results
-              </button>
+            {/* Input box */}
+            <div className="relative group">
+              {/* HUD Brackets around the input bar */}
+              <div className="absolute top-0 left-0 w-2 h-2 border-t border-l border-indigo-500/30" />
+              <div className="absolute top-0 right-0 w-2 h-2 border-t border-r border-indigo-500/30" />
+              <div className="absolute bottom-0 left-0 w-2 h-2 border-b border-l border-indigo-500/30" />
+              <div className="absolute bottom-0 right-0 w-2 h-2 border-b border-r border-indigo-500/30" />
 
-              <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-sm gap-sm">
-                <div>
-                  <h2 className="font-headline-xl text-3xl font-bold text-on-surface">{selectedDetection.topic}</h2>
-                  <div className="flex flex-wrap gap-2 mt-3">
-                    <span className="bg-surface-variant text-on-surface px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider">
-                      {selectedDetection.stage}
-                    </span>
-                    {selectedDetection.keywords?.slice(0, 3).map((kw: string) => (
-                      <span key={kw} className="bg-surface-variant text-on-surface-variant px-3 py-1 rounded-full text-xs">
-                        #{kw}
-                      </span>
-                    ))}
-                    <span className="bg-primary/10 text-primary px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1 border border-primary/30">
-                      <TrendingUp className="w-4 h-4" /> {(selectedDetection.velocity || 0).toFixed(1)}/h
-                    </span>
-                  </div>
-                </div>
-                <div className="text-left md:text-right">
-                  <p className="font-headline-sm text-2xl font-bold text-primary">{selectedDetection.signal_count} mentions</p>
-                  <p className="text-sm text-on-surface-variant">Analyzed Volume</p>
-                </div>
+              <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none text-slate-500">
+                <SearchIcon className="w-5 h-5" />
               </div>
-
-              {/* Bento Grid Layout */}
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-lg">
-                {/* 24-hour velocity chart mock */}
-                <div className="bg-surface border border-outline-variant rounded-xl p-lg col-span-1 md:col-span-8 flex flex-col min-h-[300px] interactive-card">
-                  <div className="flex justify-between items-center mb-md">
-                    <h3 className="font-headline-sm text-lg font-semibold text-on-surface">24-Hour Velocity</h3>
-                    <Activity className="w-5 h-5 text-on-surface-variant" />
-                  </div>
-                  <div className="flex-1 relative w-full h-full border-b border-l border-outline-variant opacity-80 flex items-end overflow-hidden">
-                    <svg className="absolute bottom-0 left-0 w-full h-full" preserveAspectRatio="none" viewBox="0 0 100 100">
-                      <line x1="0" y1="25" x2="100" y2="25" stroke="#3b4948" strokeWidth="0.5" strokeOpacity="0.5" />
-                      <line x1="0" y1="50" x2="100" y2="50" stroke="#3b4948" strokeWidth="0.5" strokeOpacity="0.5" />
-                      <line x1="0" y1="75" x2="100" y2="75" stroke="#3b4948" strokeWidth="0.5" strokeOpacity="0.5" />
-                      <path d="M0,80 Q10,75 20,60 T40,50 T60,20 T80,30 T100,5" fill="none" stroke="url(#tealGradient)" strokeWidth="2" />
-                      <path d="M0,80 Q10,75 20,60 T40,50 T60,20 T80,30 T100,5" fill="none" stroke="#0ecdc4" strokeWidth="1" filter="drop-shadow(0 0 4px #0ecdc4)" />
-                      <defs>
-                        <linearGradient id="tealGradient" x1="0%" y1="0%" x2="100%" y2="0%">
-                          <stop offset="0%" stopColor="#0ecdc4" stopOpacity="0.2" />
-                          <stop offset="100%" stopColor="#0ecdc4" stopOpacity="1" />
-                        </linearGradient>
-                      </defs>
-                    </svg>
-                  </div>
-                </div>
-
-                {/* Info Breakdown */}
-                <div className="bg-surface border border-outline-variant rounded-xl p-lg col-span-1 md:col-span-4 flex flex-col interactive-card">
-                  <h3 className="font-headline-sm text-lg font-semibold text-on-surface mb-lg">Trend Insight</h3>
-                  <div className="flex-1 flex flex-col gap-4">
-                    <p className="text-on-surface-variant text-sm leading-relaxed">
-                      {selectedDetection.description || "Detailed summary context is still being processed by the analytical engine."}
-                    </p>
-                    <div className="mt-auto pt-4 border-t border-outline-variant">
-                      <div className="flex justify-between items-center text-sm">
-                        <span className="text-on-surface-variant">Confidence Score</span>
-                        <span className="text-primary font-bold">{Math.round(selectedDetection.confidence * 100)}%</span>
-                      </div>
-                      <div className="flex justify-between items-center text-sm mt-2">
-                        <span className="text-on-surface-variant">First Detected</span>
-                        <span className="text-on-surface">{new Date(selectedDetection.first_seen).toLocaleDateString()}</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
+              <input
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                autoFocus
+                placeholder="Target topic, channel, or keyword signature..."
+                className="w-full bg-[#0c0c14]/60 border border-indigo-500/15 rounded-lg pl-12 pr-12 py-4 text-slate-100 placeholder:text-slate-600 text-base focus:border-indigo-500/40 focus:outline-none transition-all duration-300 font-mono"
+              />
+              <div className="absolute inset-y-0 right-4 flex items-center pointer-events-none">
+                <span className="flex items-center gap-0.5 px-2 py-1 rounded bg-[#050508] border border-indigo-500/10 text-[9px] font-mono text-slate-500 font-bold">
+                  <Command className="w-2.5 h-2.5" /> K
+                </span>
               </div>
-            </motion.div>
-          ) : (
-            /* --- SEARCH RESULTS LIST --- */
-            <motion.div 
-              key="search-list"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="space-y-6"
-            >
-              {debouncedQuery.trim().length >= 2 ? (
-                <>
-                  {/* Tab headers */}
-                  <div className="flex border-b border-outline-variant gap-6">
-                    <button
-                      onClick={() => setActiveTab("detections")}
-                      className={`pb-3 text-sm font-bold transition-all relative ${
-                        activeTab === "detections" ? "text-primary" : "text-on-surface-variant hover:text-on-surface"
-                      }`}
-                    >
-                      Trends ({detections.length})
-                      {activeTab === "detections" && (
-                        <motion.div layoutId="activeTabUnderline" className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary" />
-                      )}
-                    </button>
-                    <button
-                      onClick={() => setActiveTab("signals")}
-                      className={`pb-3 text-sm font-bold transition-all relative ${
-                        activeTab === "signals" ? "text-primary" : "text-on-surface-variant hover:text-on-surface"
-                      }`}
-                    >
-                      Raw Signals ({signals.length})
-                      {activeTab === "signals" && (
-                        <motion.div layoutId="activeTabUnderline" className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary" />
-                      )}
-                    </button>
-                  </div>
+            </div>
 
-                  {isLoading ? (
-                    <div className="flex flex-col items-center justify-center py-20 gap-3">
-                      <div className="w-8 h-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
-                    </div>
-                  ) : activeTab === "detections" ? (
-                    detections.length > 0 ? (
-                      <motion.div variants={staggerContainer} initial="hidden" animate="visible" className="grid gap-4 md:grid-cols-2">
-                        {detections.map((d: any) => (
-                          <motion.div key={d.id} variants={staggerItem}>
-                            <div 
-                              onClick={() => setSelectedDetection(d)}
-                              className="bg-surface border border-outline-variant hover:border-primary rounded-xl p-6 cursor-pointer transition-all hover:scale-[1.01] hover:shadow-[0_0_20px_rgba(73,233,224,0.1)] flex flex-col h-full"
-                            >
-                              <div className="flex justify-between items-start mb-3">
-                                <h3 className="font-bold text-lg text-on-surface line-clamp-1">{d.topic}</h3>
-                                <span className="bg-surface-variant text-on-surface-variant text-xs px-2 py-1 rounded font-semibold uppercase">{d.stage}</span>
-                              </div>
-                              <p className="text-sm text-on-surface-variant line-clamp-2 mb-4 flex-grow">
-                                {d.description || "No description provided."}
-                              </p>
-                              <div className="flex justify-between items-center mt-auto pt-4 border-t border-outline-variant">
-                                <span className="text-xs text-on-surface-variant flex items-center gap-1">
-                                  <Users className="w-4 h-4" /> {d.signal_count}
-                                </span>
-                                <span className="text-xs font-bold text-primary flex items-center gap-1">
-                                  {Math.round(d.confidence * 100)}% Match <ArrowRight className="w-3 h-3" />
-                                </span>
-                              </div>
-                            </div>
-                          </motion.div>
-                        ))}
-                      </motion.div>
-                    ) : (
-                      <div className="text-center py-20 text-on-surface-variant">No trend clusters found.</div>
-                    )
-                  ) : (
-                    signals.length > 0 ? (
-                      <motion.div variants={staggerContainer} initial="hidden" animate="visible" className="space-y-4">
-                        {signals.map((s: any) => (
-                          <motion.div key={s.id} variants={staggerItem}>
-                            <div className="bg-surface border border-outline-variant rounded-xl p-5">
-                              <div className="flex items-center gap-2 mb-2">
-                                <Radio className="w-4 h-4 text-primary" />
-                                <span className="text-xs font-bold text-on-surface uppercase">{s.platform}</span>
-                                {s.author && <span className="text-xs text-on-surface-variant">by @{s.author}</span>}
-                              </div>
-                              <p className="text-sm text-on-surface-variant leading-relaxed">{s.text}</p>
-                            </div>
-                          </motion.div>
-                        ))}
-                      </motion.div>
-                    ) : (
-                      <div className="text-center py-20 text-on-surface-variant">No signals found.</div>
-                    )
-                  )}
-                </>
-              ) : (
-                <div className="text-center py-20 flex flex-col items-center">
-                  <div className="w-16 h-16 rounded-full bg-surface-variant flex items-center justify-center text-primary mb-4">
-                    <SearchIcon className="w-8 h-8" />
-                  </div>
-                  <h3 className="text-lg font-bold text-on-surface mb-2">Begin querying database</h3>
-                  <p className="text-sm text-on-surface-variant max-w-sm">Type queries to search clustered trend topics and raw signals across all platforms.</p>
+            {/* Hint */}
+            <div className="text-center text-[10px] font-mono text-slate-500">
+              PRESS <span className="text-indigo-400 font-bold">⌘K</span> TO TOGGLE COMMAND INTERFACE OVERLAY
+            </div>
+
+            {/* Results stack */}
+            <div className="space-y-4 pt-4">
+              {debouncedQuery && (
+                <div className="flex items-center justify-between border-b border-indigo-500/10 pb-2">
+                  <span className="text-[10px] font-mono text-indigo-400 uppercase tracking-widest">
+                    SEARCH_TARGET_RESULTS // {results.length} found
+                  </span>
                 </div>
               )}
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </main>
-    </div>
+
+              {isLoading && (
+                <div className="space-y-4">
+                  {Array.from({ length: 3 }).map((_, idx) => (
+                    <div key={idx} className="h-28 w-full skeleton opacity-50" />
+                  ))}
+                </div>
+              )}
+
+              {!isLoading && results.map((trend: any, idx: number) => (
+                <SignalLogEntry
+                  key={trend.id}
+                  index={idx}
+                  name={trend.topic}
+                  stage={trend.stage}
+                  timestamp={trend.first_seen}
+                  momentum={trend.momentum}
+                  isSelected={false}
+                  onClick={() => router.push(`/trends/${trend.id}`)}
+                />
+              ))}
+
+              {debouncedQuery && results.length === 0 && !isLoading && (
+                <div className="text-center py-12 border border-indigo-500/5 bg-[#0c0c14]/20 rounded-xl font-mono text-xs text-slate-500">
+                  NO SIGNALS RESOLVED ON THAT FREQUENCY KEY
+                </div>
+              )}
+            </div>
+
+          </div>
+        </PageContainer>
+      </div>
+
+      {/* CMD+K Palette Modal */}
+      {showCmdPalette && (
+        <div 
+          onClick={() => setShowCmdPalette(false)}
+          className="fixed inset-0 bg-[#050508]/85 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-fade-in"
+        >
+          <div 
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[500px] bg-[#0c0c14] border border-indigo-500/30 rounded-2xl p-6 shadow-2xl space-y-4 relative"
+          >
+            {/* HUD reticle brackets */}
+            <div className="absolute top-3 left-3 w-2 h-2 border-t border-l border-indigo-500/25" />
+            <div className="absolute top-3 right-3 w-2 h-2 border-t border-r border-indigo-500/25" />
+
+            <div className="text-[10px] font-mono text-indigo-400 font-bold uppercase tracking-widest">
+              CONSOLE MENU SYSTEM
+            </div>
+
+            <div className="space-y-2">
+              <button 
+                onClick={() => { router.push("/dashboard"); setShowCmdPalette(false); }}
+                className="w-full text-left p-3 rounded-lg hover:bg-indigo-600/10 hover:text-white transition-all text-xs font-mono text-slate-300 flex items-center justify-between"
+              >
+                <span>&gt; RUN_DIAGNOSTIC_CONSOLE</span>
+                <span className="text-[9px] text-slate-500">DASHBOARD</span>
+              </button>
+              <button 
+                onClick={() => { router.push("/explore"); setShowCmdPalette(false); }}
+                className="w-full text-left p-3 rounded-lg hover:bg-indigo-600/10 hover:text-white transition-all text-xs font-mono text-slate-300 flex items-center justify-between"
+              >
+                <span>&gt; SCAN_CHANNEL_MATRIX</span>
+                <span className="text-[9px] text-slate-500">EXPLORE</span>
+              </button>
+              <button 
+                onClick={() => { router.push("/api-docs"); setShowCmdPalette(false); }}
+                className="w-full text-left p-3 rounded-lg hover:bg-indigo-600/10 hover:text-white transition-all text-xs font-mono text-slate-300 flex items-center justify-between"
+              >
+                <span>&gt; PRINT_API_SPECIFICATION</span>
+                <span className="text-[9px] text-slate-500">API_DOCS</span>
+              </button>
+            </div>
+            
+            <div className="text-[9px] font-mono text-slate-600 text-center border-t border-indigo-500/5 pt-4">
+              ESC OR CLICK OUTSIDE TO CANCEL
+            </div>
+          </div>
+        </div>
+      )}
+    </PageTransition>
   );
 }

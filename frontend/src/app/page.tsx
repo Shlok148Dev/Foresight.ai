@@ -1,628 +1,579 @@
-'use client';
+"use client";
 
-import { motion, useReducedMotion } from 'framer-motion';
-import Link from 'next/link';
-import Navbar from '@/components/nav/Navbar';
-import PageTransition from '@/components/motion/PageTransition';
-import dynamic from 'next/dynamic';
-import { useEffect, useState, useRef } from 'react';
-import { useTrendStore } from '@/store/trends';
-import { PageContainer } from '@/components/layout/PageContainer';
-import {
-  Radio,
-  BrainCircuit,
-  Users,
-  ChevronDown,
-  ArrowRight,
-  Eye,
-  LineChart,
-  Network,
-  Sparkles,
-  BookOpen
-} from 'lucide-react';
+import { useEffect, useState, useMemo } from "react";
+import Link from "next/link";
+import { motion } from "framer-motion";
+import Navbar from "@/components/nav/Navbar";
+import PageTransition from "@/components/motion/PageTransition";
+import { PageContainer } from "@/components/layout/PageContainer";
+import RadarInstrument, { RadarBlip } from "@/components/radar/RadarInstrument";
+import SignalLogEntry from "@/components/radar/SignalLogEntry";
+import Waveform from "@/components/radar/Waveform";
+import { ArrowRight, Terminal, Eye, Sparkles, Radio, CheckCircle } from "lucide-react";
 
-const TrendGlobe = dynamic(() => import('@/components/3d/TrendGlobe'), {
-  ssr: false,
-  loading: () => (
-    <div className="flex h-full w-full items-center justify-center bg-transparent">
-      <div className="text-xs font-mono text-indigo-400/30 tracking-widest uppercase animate-pulse">
-        Initializing 3D Telemetry...
-      </div>
-    </div>
-  ),
-});
+// Mock signal blips for the massive hero radar background
+const heroBlips: RadarBlip[] = [
+  { id: "h-1", name: "Next-Gen Solid State Batteries", stage: "emerging", x: -28, y: 18, momentum: 89 },
+  { id: "h-2", name: "AI Agent Local Orchestrators", stage: "trending", x: 38, y: 22, momentum: 94 },
+  { id: "h-3", name: "Decentralized Grid Markets", stage: "emerging", x: -15, y: -30, momentum: 78 },
+  { id: "h-4", name: "Silicon Carbide Power Chips", stage: "trending", x: 12, y: -18, momentum: 86 },
+  { id: "h-5", name: "Open Source LLM Compilers", stage: "emerging", x: -40, y: -10, momentum: 82 },
+  { id: "h-6", name: "Vibe Coding Developer Backlash", stage: "trending", x: 25, y: -35, momentum: 91 },
+  { id: "h-7", name: "Neuromorphic Sensor Hubs", stage: "emerging", x: 30, y: 5, momentum: 76 },
+  { id: "h-8", name: "Bio-Synthetic Leather Adoption", stage: "declining", x: -10, y: 40, momentum: 62 },
+  { id: "h-9", name: "Zero-Knowledge Hardware Blocks", stage: "emerging", x: 5, y: 32, momentum: 85 },
+  { id: "h-10", name: "Niche Audio Networking Protocols", stage: "trending", x: -35, y: -25, momentum: 88 },
+];
 
-const demoNodes = [
-  { id: "demo-1", name: "AI Regulation Wave", platform: "twitter", virality: 89, status: "trending" },
-  { id: "demo-2", name: "Quantum Computing Leak", platform: "hackernews", virality: 94, status: "emerging" },
-  { id: "demo-3", name: "Silent Disco Revival", platform: "reddit", virality: 71, status: "emerging" },
-  { id: "demo-4", name: "Neural Interface Beta", platform: "discord", virality: 88, status: "trending" },
-  { id: "demo-5", name: "Carbon Credit DeFi", platform: "tiktok", virality: 76, status: "emerging" },
-  { id: "demo-6", name: "Agentic OS Leak", platform: "hackernews", virality: 91, status: "emerging" },
-  { id: "demo-7", name: "Vibe Coding Backlash", platform: "twitter", virality: 83, status: "trending" },
-  { id: "demo-8", name: "Spatial Audio Gaming", platform: "discord", virality: 68, status: "declining" },
+// Interactive Demo list items (live console section)
+const demoTrends = [
+  {
+    id: "demo-1",
+    name: "Quantum Qubit Coherence Scaling",
+    stage: "emerging" as const,
+    timestamp: new Date().toISOString(),
+    momentum: 94,
+    x: 25,
+    y: 20,
+    waveform: [
+      { date: "Day 1", value: 5 },
+      { date: "Day 5", value: 12 },
+      { date: "Day 10", value: 18 },
+      { date: "Day 15", value: 34 },
+      { date: "Day 20", value: 58 },
+      { date: "Day 25", value: 72 },
+      { date: "Day 30", value: 85 },
+      { date: "Day 35", value: 94 },
+    ],
+    simulatedPosts: [
+      { user: "r_quantum_dev", text: "Substantial coherence expansion reported on silicon qubits. The 100us threshold is officially broken." },
+      { user: "physics_insider", text: "Seeing multiple labs replicating these coherence metrics. Commercial viability is moving up by years." },
+      { user: "nanotech_weekly", text: "Superconducting vs silicon qubit debate is heatting up. Silicon might actually take the crown here." },
+    ]
+  },
+  {
+    id: "demo-2",
+    name: "Autonomous Spatial Navigation",
+    stage: "trending" as const,
+    timestamp: new Date(Date.now() - 3600000).toISOString(),
+    momentum: 88,
+    x: -30,
+    y: 15,
+    waveform: [
+      { date: "Day 1", value: 10 },
+      { date: "Day 5", value: 15 },
+      { date: "Day 10", value: 28 },
+      { date: "Day 15", value: 45 },
+      { date: "Day 20", value: 68 },
+      { date: "Day 25", value: 82 },
+      { date: "Day 30", value: 88 },
+      { date: "Day 35", value: 86 },
+    ],
+    simulatedPosts: [
+      { user: "robotics_hq", text: "Vslam algorithms running locally on ultra-low power chips are showing promising benchmarks." },
+      { user: "drone_builder", text: "Tested the new micro-navigation stack in dense forest today. Zero drift. Insane output." },
+    ]
+  },
+  {
+    id: "demo-3",
+    name: "AI Compiler Optimization Layers",
+    stage: "emerging" as const,
+    timestamp: new Date(Date.now() - 7200000).toISOString(),
+    momentum: 81,
+    x: -15,
+    y: -25,
+    waveform: [
+      { date: "Day 1", value: 2 },
+      { date: "Day 5", value: 8 },
+      { date: "Day 10", value: 14 },
+      { date: "Day 15", value: 22 },
+      { date: "Day 20", value: 40 },
+      { date: "Day 25", value: 55 },
+      { date: "Day 30", value: 68 },
+      { date: "Day 35", value: 81 },
+    ],
+    simulatedPosts: [
+      { user: "compiler_geek", text: "Merging runtime compiler optimizations directly into LLM models is achieving 4x execution speedups." },
+    ]
+  },
+  {
+    id: "demo-4",
+    name: "Sodium-Ion Cathode Upgrades",
+    stage: "emerging" as const,
+    timestamp: new Date(Date.now() - 10800000).toISOString(),
+    momentum: 74,
+    x: 35,
+    y: -15,
+    waveform: [
+      { date: "Day 1", value: 8 },
+      { date: "Day 5", value: 12 },
+      { date: "Day 10", value: 18 },
+      { date: "Day 15", value: 26 },
+      { date: "Day 20", value: 38 },
+      { date: "Day 25", value: 50 },
+      { date: "Day 30", value: 65 },
+      { date: "Day 35", value: 74 },
+    ],
+    simulatedPosts: [
+      { user: "battery_chemist", text: "Replacing traditional lithium structure with layered transition metals is yielding 200Wh/kg sodium cells." },
+    ]
+  }
 ];
 
 export default function Home() {
   const [mounted, setMounted] = useState(false);
-  const selectedTrendId = useTrendStore(s => s.selectedTrendId);
-  const selectTrend = useTrendStore(s => s.selectTrend);
-  const shouldReduceMotion = useReducedMotion();
-
-  // Connector drawing state
-  const [drawConnector, setDrawConnector] = useState(false);
-  const pipelineRef = useRef<HTMLDivElement>(null);
+  const [selectedDemoId, setSelectedDemoId] = useState(demoTrends[0].id);
 
   useEffect(() => {
     setMounted(true);
-    selectTrend(null); // Clear selected trend on mount
+  }, []);
 
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setDrawConnector(true);
-        }
-      },
-      { threshold: 0.2 }
-    );
-
-    if (pipelineRef.current) {
-      observer.observe(pipelineRef.current);
-    }
-
-    return () => {
-      observer.disconnect();
-    };
-  }, [selectTrend]);
-
-  const scrollToPipeline = (e: React.MouseEvent) => {
-    e.preventDefault();
-    pipelineRef.current?.scrollIntoView({ behavior: 'smooth' });
-  };
-
-  // Text Animation Variants
-  const containerVariants = {
-    hidden: {},
-    visible: {
-      transition: {
-        staggerChildren: shouldReduceMotion ? 0 : 0.15,
-      },
-    },
-  };
-
-  const itemVariants = {
-    hidden: { opacity: 0, y: shouldReduceMotion ? 0 : 25 },
-    visible: {
-      opacity: 1,
-      y: 0,
-      transition: { duration: 0.6, ease: 'easeOut' },
-    },
-  };
+  const activeTrend = useMemo(() => {
+    return demoTrends.find(t => t.id === selectedDemoId) || demoTrends[0];
+  }, [selectedDemoId]);
 
   return (
     <PageTransition>
       <Navbar />
-      
+
       <div className="min-h-screen bg-[#050508] text-slate-100 relative overflow-hidden font-sans selection:bg-indigo-500/30 selection:text-white grain">
         
         {/* SECTION 1 — HERO */}
-        <section className="relative min-h-screen flex items-center justify-start z-10 overflow-hidden py-24 md:py-32">
-          
-          {/* Large Fixed Background Globe */}
-          <div className="absolute right-0 top-0 w-full lg:w-[55vw] h-full z-0 pointer-events-none select-none opacity-[0.22] lg:opacity-[0.35]">
-            {mounted && <TrendGlobe interactive={false} opacity={1} demo={true} />}
+        <section className="relative min-h-screen flex items-center justify-center z-10 overflow-hidden py-32 border-b border-indigo-500/5">
+          {/* Concentric Grid lines and Glow */}
+          <div className="absolute inset-0 grid-bg opacity-15 pointer-events-none" />
+          <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-indigo-600/5 rounded-full blur-[140px] pointer-events-none" />
+          <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-purple-600/5 rounded-full blur-[140px] pointer-events-none" />
+
+          {/* Enormous Background Radar Console */}
+          <div className="absolute inset-0 flex items-center justify-center opacity-[0.25] pointer-events-none z-0">
+            {mounted && (
+              <RadarInstrument
+                blips={heroBlips}
+                interactive={false}
+                size="xl"
+              />
+            )}
           </div>
 
-          {/* Gradients */}
-          <div className="absolute top-0 left-[-10%] w-[50%] h-[50%] bg-indigo-600/5 rounded-full blur-[140px] pointer-events-none"></div>
-          <div className="absolute bottom-0 right-[-10%] w-[50%] h-[50%] bg-purple-600/5 rounded-full blur-[140px] pointer-events-none"></div>
-          <div className="absolute inset-0 grid-bg opacity-[0.15] pointer-events-none"></div>
-
           <PageContainer>
-            {/* Left Text Column */}
-            <motion.div
-              variants={containerVariants}
-              initial="hidden"
-              animate="visible"
-              className="w-full max-w-[580px] flex flex-col justify-center items-start text-left gap-6 relative z-10 pt-20"
-            >
+            <div className="max-w-3xl mx-auto text-center flex flex-col items-center gap-8 relative z-10">
               {/* Eyebrow */}
-              <motion.div
-                variants={itemVariants}
-                className="inline-flex items-center gap-2 font-mono text-xs tracking-[0.25em] text-indigo-400 uppercase"
-              >
-                <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 pulse-dot" />
-                Signal Intelligence Platform
-                <span className="inline-block w-1.5 h-3 bg-indigo-400 animate-pulse ml-0.5" />
-              </motion.div>
+              <div className="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-indigo-500/5 border border-indigo-500/10 font-mono text-[10px] uppercase tracking-[0.2em] text-indigo-400">
+                <span className="w-1.5 h-1.5 rounded-full bg-indigo-400 pulse-dot" />
+                Scanning 50+ signal streams
+                <span className="w-1 h-3 bg-indigo-400/50 animate-pulse" />
+              </div>
 
-              {/* Title */}
-              <motion.h1
-                variants={itemVariants}
-                className="text-5xl sm:text-6xl lg:text-7xl font-extrabold tracking-tight leading-[1.08]"
-              >
-                Predict trends <br />
+              {/* Headline */}
+              <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight leading-[1.1] text-slate-100">
+                Know what&apos;s next <br />
                 <span className="bg-gradient-to-r from-indigo-400 via-violet-400 to-indigo-300 bg-clip-text text-transparent">
-                  before they happen.
+                  before everyone else does.
                 </span>
-              </motion.h1>
+              </h1>
 
               {/* Subheading */}
-              <motion.p
-                variants={itemVariants}
-                className="text-slate-400 text-lg leading-relaxed max-w-lg"
-              >
-                Foresight monitors 50+ platforms and gives you 1–3 weeks of advance warning before a trend reaches mainstream — powered by a 6-model ensemble and agent-based social simulation.
-              </motion.p>
+              <p className="text-base sm:text-lg text-slate-400 max-w-xl leading-relaxed">
+                We watch what&apos;s happening across the internet right now and catch what&apos;s about to blow up — usually 1 to 3 weeks before everyone else notices.
+              </p>
 
-              {/* CTA row */}
-              <motion.div
-                variants={itemVariants}
-                className="flex flex-col sm:flex-row gap-4 w-full sm:w-auto mt-2"
-              >
+              {/* Call to Actions */}
+              <div className="flex flex-col sm:flex-row gap-4 w-full sm:w-auto">
                 <Link
-                  href="/signup"
-                  className="inline-flex items-center justify-center bg-indigo-600 hover:bg-indigo-500 text-white font-medium py-3.5 px-8 rounded-xl transition-all duration-300 hover:shadow-[0_0_40px_rgba(99,102,241,0.4)] text-sm gap-2"
+                  href="/dashboard"
+                  className="px-8 py-3.5 rounded-xl bg-indigo-600 text-white font-mono text-sm font-semibold tracking-wider hover:bg-indigo-500 transition-all duration-300 shadow-lg shadow-indigo-600/20 text-center flex items-center justify-center gap-2 group cursor-pointer"
                 >
                   Start detecting trends
-                  <ArrowRight className="w-4 h-4" />
+                  <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                 </Link>
                 <a
                   href="#pipeline"
-                  onClick={scrollToPipeline}
-                  className="inline-flex items-center justify-center bg-[#0c0c14]/40 hover:bg-[#0c0c14]/80 border border-indigo-500/15 hover:border-indigo-500/30 text-slate-300 font-medium py-3.5 px-8 rounded-xl backdrop-blur-md transition-all duration-300 text-sm"
+                  className="px-8 py-3.5 rounded-xl bg-[#0c0c14]/80 border border-indigo-500/15 text-slate-300 font-mono text-sm font-semibold tracking-wider hover:bg-[#12121e] hover:border-indigo-500/35 transition-all duration-300 text-center cursor-pointer"
                 >
                   See how it works
                 </a>
-              </motion.div>
+              </div>
 
-              {/* Social proof strip */}
-              <motion.div
-                variants={itemVariants}
-                className="flex flex-col gap-3 mt-6 border-t border-indigo-500/10 pt-6 w-full"
-              >
-                <span className="text-[10px] font-semibold text-slate-500 tracking-wider uppercase font-mono">
-                  Tracking emerging signals across major channels
+              {/* Source List */}
+              <div className="mt-8 border-t border-indigo-500/10 pt-6 w-full max-w-lg flex flex-col items-center gap-2">
+                <span className="text-[10px] font-mono text-indigo-400/55 uppercase tracking-[0.25em]">
+                  TRACKING CHANNELS
                 </span>
-                <div className="flex flex-wrap items-center gap-6 opacity-30">
-                  <span className="font-mono text-xs font-bold hover:opacity-100 transition-opacity">REDDIT</span>
-                  <span className="font-mono text-xs font-bold hover:opacity-100 transition-opacity">TWITTER</span>
-                  <span className="font-mono text-xs font-bold hover:opacity-100 transition-opacity">HACKERNEWS</span>
-                  <span className="font-mono text-xs font-bold hover:opacity-100 transition-opacity">DISCORD</span>
-                  <span className="font-mono text-xs font-bold hover:opacity-100 transition-opacity">YOUTUBE</span>
-                  <span className="font-mono text-xs font-bold hover:opacity-100 transition-opacity">TIKTOK</span>
+                <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-mono text-slate-500 font-medium">
+                  <span>Reddit</span>
+                  <span>Twitter</span>
+                  <span>YouTube</span>
+                  <span>HackerNews</span>
+                  <span>Discord</span>
+                  <span>TikTok</span>
                 </div>
-              </motion.div>
-            </motion.div>
+              </div>
+            </div>
           </PageContainer>
-
-          {/* Scroll indicator */}
-          <div className="absolute bottom-8 left-1/2 -translate-x-1/2 opacity-40 animate-bounce hidden md:block">
-            <ChevronDown className="w-6 h-6 text-slate-400" />
-          </div>
         </section>
 
-        {/* SECTION 2 — HOW IT WORKS (THE PIPELINE) */}
-        <section id="pipeline" ref={pipelineRef} className="py-24 md:py-32 border-t border-indigo-500/10 bg-[#07070b]/60 relative z-10">
+        {/* SECTION 2 — HOW IT WORKS */}
+        <section id="pipeline" className="py-24 md:py-32 border-b border-indigo-500/5 bg-[#07070c]/50 relative">
           <PageContainer>
-            
-            {/* Header */}
-            <div className="text-center mb-20">
-              <span className="font-mono text-xs tracking-[0.25em] text-indigo-400 uppercase">THE PIPELINE</span>
-              <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-100 tracking-tight mt-3">
-                From raw signal to advance warning
+            <div className="max-w-2xl mb-16">
+              <span className="text-[10px] font-mono text-indigo-400 font-bold uppercase tracking-[0.25em] block mb-3">
+                THE PROCESS
+              </span>
+              <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-100 tracking-tight">
+                From first signal to early warning.
               </h2>
             </div>
 
-            {/* Pipeline steps container */}
-            <div className="relative grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
-              
-              {/* Animated connector dashed line */}
-              <div className="absolute top-[28%] left-[10%] right-[10%] h-0.5 border-t border-dashed border-indigo-500/25 hidden md:block z-0 overflow-hidden">
-                <motion.div
-                  initial={{ x: '-100%' }}
-                  animate={drawConnector ? { x: '100%' } : {}}
-                  transition={{ duration: 2, ease: 'linear', repeat: Infinity }}
-                  className="w-1/2 h-full bg-gradient-to-r from-transparent via-indigo-500 to-transparent"
-                />
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
+              {/* Step 1 */}
+              <div className="bg-[#0c0c14]/40 border border-indigo-500/10 p-8 rounded-2xl flex flex-col gap-6 relative group hover:border-indigo-500/20 transition-all duration-300">
+                <div className="absolute top-2 right-2 text-[8px] font-mono text-indigo-500/20">STEP_01</div>
+                
+                {/* Visual Icon Concept: Tiny Radar sweep */}
+                <div className="w-12 h-12 rounded-xl bg-indigo-600/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400 relative overflow-hidden">
+                  <div className="w-6 h-6 rounded-full border border-indigo-500/20 flex items-center justify-center">
+                    <div className="w-3 h-3 rounded-full border border-indigo-500/30" />
+                  </div>
+                  <div className="absolute inset-0 bg-[conic-gradient(from_0deg,transparent_270deg,rgba(99,102,241,0.3)_360deg)] animate-radar-sweep" />
+                </div>
+
+                <div className="space-y-2">
+                  <h3 className="text-base font-bold text-slate-100">We&apos;re always watching</h3>
+                  <p className="text-sm text-slate-400 leading-relaxed">
+                    Reddit, Twitter, YouTube, and more — scanned constantly so you don&apos;t have to monitor the fringes yourself.
+                  </p>
+                </div>
               </div>
 
-              {/* Card 1 */}
-              <motion.div
-                initial={{ opacity: 0, y: 30 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.5 }}
-                className="glass-panel p-8 rounded-2xl border border-indigo-500/10 relative z-10 flex flex-col group h-full"
-              >
-                <div>
-                  <div className="flex justify-between items-start mb-6">
-                    <div className="p-3 bg-indigo-500/10 border border-indigo-500/20 rounded-xl text-indigo-400 group-hover:scale-110 transition-transform duration-300">
-                      <Radio className="w-6 h-6" />
-                    </div>
-                    <span className="font-mono text-5xl font-extrabold text-indigo-500/10 select-none">01</span>
-                  </div>
-                  <h3 className="text-xl font-bold text-slate-200 mb-3">Signal Detection</h3>
-                  <p className="text-slate-400 text-sm leading-relaxed">
-                    Continuously monitors Reddit, Twitter, HackerNews, Discord, YouTube, TikTok, and 44 more sources. Every signal is deduplicated, embedded, and clustered in real time.
+              {/* Step 2 */}
+              <div className="bg-[#0c0c14]/40 border border-indigo-500/10 p-8 rounded-2xl flex flex-col gap-6 relative group hover:border-indigo-500/20 transition-all duration-300">
+                <div className="absolute top-2 right-2 text-[8px] font-mono text-indigo-500/20">STEP_02</div>
+
+                {/* Visual Icon Concept: Tiny building Waveform */}
+                <div className="w-12 h-12 rounded-xl bg-indigo-600/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400 relative overflow-hidden">
+                  <svg width="24" height="12" viewBox="0 0 24 12" className="stroke-indigo-400 fill-none" strokeWidth="1.5">
+                    <path d="M1 6 Q6 1 12 11 T23 6" className="animate-pulse" />
+                  </svg>
+                </div>
+
+                <div className="space-y-2">
+                  <h3 className="text-base font-bold text-slate-100">We predict what happens</h3>
+                  <p className="text-sm text-slate-400 leading-relaxed">
+                    Using several independent ways of reading the data, we calculate how big this could get, and when breakout occurs.
                   </p>
                 </div>
-              </motion.div>
+              </div>
 
-              {/* Card 2 */}
-              <motion.div
-                initial={{ opacity: 0, y: 30 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.5, delay: 0.15 }}
-                className="glass-panel p-8 rounded-2xl border border-indigo-500/10 relative z-10 flex flex-col group h-full"
-              >
-                <div>
-                  <div className="flex justify-between items-start mb-6">
-                    <div className="p-3 bg-indigo-500/10 border border-indigo-500/20 rounded-xl text-indigo-400 group-hover:scale-110 transition-transform duration-300">
-                      <BrainCircuit className="w-6 h-6" />
-                    </div>
-                    <span className="font-mono text-5xl font-extrabold text-indigo-500/10 select-none">02</span>
-                  </div>
-                  <h3 className="text-xl font-bold text-slate-200 mb-3">Ensemble Forecasting</h3>
-                  <p className="text-slate-400 text-sm leading-relaxed">
-                    A 6-model ensemble (Prophet, ARIMA, LSTM, Transformer, and more) produces a virality forecast with confidence intervals. A GraphSAGE neural network maps how trends propagate.
+              {/* Step 3 */}
+              <div className="bg-[#0c0c14]/40 border border-indigo-500/10 p-8 rounded-2xl flex flex-col gap-6 relative group hover:border-indigo-500/20 transition-all duration-300">
+                <div className="absolute top-2 right-2 text-[8px] font-mono text-indigo-500/20">STEP_03</div>
+
+                {/* Visual Icon Concept: Tiny GNN cluster */}
+                <div className="w-12 h-12 rounded-xl bg-indigo-600/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400 relative">
+                  <div className="w-2 h-2 rounded-full bg-indigo-400 absolute top-2 left-2" />
+                  <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 absolute bottom-3 left-4 animate-ping" />
+                  <div className="w-2 h-2 rounded-full bg-indigo-400 absolute bottom-2 right-3" />
+                  <svg width="20" height="20" viewBox="0 0 20 20" className="stroke-indigo-400/40 stroke-[0.75] fill-none absolute inset-2">
+                    <line x1="2" y1="2" x2="12" y2="10" />
+                    <line x1="12" y1="10" x2="16" y2="14" />
+                  </svg>
+                </div>
+
+                <div className="space-y-2">
+                  <h3 className="text-base font-bold text-slate-100">We simulate the internet&apos;s reaction</h3>
+                  <p className="text-sm text-slate-400 leading-relaxed">
+                    We run a live simulation of how real people will talk about and react to this — giving you a second opinion, built differently.
                   </p>
                 </div>
-              </motion.div>
-
-              {/* Card 3 */}
-              <motion.div
-                initial={{ opacity: 0, y: 30 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.5, delay: 0.3 }}
-                className="glass-panel p-8 rounded-2xl border border-indigo-500/10 relative z-10 flex flex-col group h-full"
-              >
-                <div>
-                  <div className="flex justify-between items-start mb-6">
-                    <div className="p-3 bg-indigo-500/10 border border-indigo-500/20 rounded-xl text-indigo-400 group-hover:scale-110 transition-transform duration-300">
-                      <Users className="w-6 h-6" />
-                    </div>
-                    <span className="font-mono text-5xl font-extrabold text-indigo-500/10 select-none">03</span>
-                  </div>
-                  <h3 className="text-xl font-bold text-slate-200 mb-3">Social Simulation</h3>
-                  <p className="text-slate-400 text-sm leading-relaxed">
-                    MiroFish spawns a simulated population of LLM agents that react to the detected trend — providing a second, independent prediction from agent behavioral patterns.
-                  </p>
-                </div>
-              </motion.div>
-
+              </div>
             </div>
           </PageContainer>
         </section>
 
-        {/* SECTION 3 — LIVE DEMO VISUALIZATION */}
-        <section id="demo" className="py-24 md:py-32 border-t border-indigo-500/10 relative z-10 bg-[#050508]">
+        {/* SECTION 3 — LIVE CONSOLE (INTERACTIVE CENTERPIECE) */}
+        <section id="demo" className="py-24 md:py-32 border-b border-indigo-500/5 relative bg-[#050508]">
           <PageContainer>
-            
-            {/* Title / Header */}
-            <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-10 gap-4">
+            <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-12 gap-4">
               <div>
-                <span className="font-mono text-xs tracking-[0.25em] text-indigo-400 uppercase flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                  Live Signal Intelligence — Demo Mode
+                <span className="text-[10px] font-mono text-indigo-400 font-bold uppercase tracking-[0.25em] block mb-3">
+                  INTERACTIVE DETECTOR
                 </span>
-                <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-2 text-slate-100">
-                  Observe predictions in action
+                <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-100 tracking-tight">
+                  Live Signal Log
                 </h2>
               </div>
-              <div className="text-xs text-slate-500 font-mono">
-                Click a trend to target camera telemetry
+              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#0c0c14] border border-emerald-500/20 text-emerald-400 font-mono text-[10px] tracking-wider uppercase">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 pulse-dot" />
+                DEMO MODE ACTIVE
               </div>
             </div>
 
-            {/* Layout container */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 glass-panel border border-indigo-500/15 rounded-3xl p-6 lg:p-8 min-h-[600px] shadow-2xl relative">
-              
-              {/* Left Column (40%): Real-time list */}
-              <div className="lg:col-span-5 flex flex-col gap-3 max-h-[500px] overflow-y-auto pr-2 relative z-10">
-                {demoNodes.map((node, idx) => {
-                  const isSelected = selectedTrendId === node.id;
-                  
-                  return (
-                    <motion.button
-                      key={node.id}
-                      initial={{ opacity: 0, x: -15 }}
-                      whileInView={{ opacity: 1, x: 0 }}
-                      viewport={{ once: true }}
-                      transition={{ duration: 0.3, delay: idx * 0.05 }}
-                      onClick={() => selectTrend(isSelected ? null : node.id)}
-                      className={`flex justify-between items-center p-4 rounded-xl border text-left cursor-pointer transition-all duration-300 w-full ${
-                        isSelected
-                          ? 'bg-indigo-500/10 border-indigo-500/50 shadow-[0_0_20px_rgba(99,102,241,0.15)] translate-x-1.5'
-                          : 'bg-[#0c0c14]/40 border-indigo-500/5 hover:border-indigo-500/20 hover:bg-[#0c0c14]/80'
-                      }`}
-                    >
-                      <div className="flex flex-col gap-1">
-                        <span className="text-sm font-semibold text-slate-200">{node.name}</span>
-                        <span className="text-[10px] text-indigo-400 font-mono uppercase tracking-wider">{node.platform}</span>
-                      </div>
-                      
-                      <div className="flex items-center gap-3">
-                        <span className={`text-[9px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider ${
-                          node.status === 'trending' 
-                            ? 'text-amber-400 bg-amber-500/10 border border-amber-500/20'
-                            : 'text-emerald-400 bg-emerald-500/10 border border-emerald-500/20'
-                        }`}>
-                          {node.status}
-                        </span>
-                        
-                        <div className="flex flex-col items-end gap-1">
-                          <span className="text-xs font-mono font-bold text-slate-300">{node.virality}%</span>
-                          <div className="w-16 h-1 bg-slate-800 rounded-full overflow-hidden">
-                            <div className="h-full bg-indigo-500 rounded-full" style={{ width: `${node.virality}%` }} />
-                          </div>
-                        </div>
-                      </div>
-                    </motion.button>
-                  );
-                })}
+            <div className="grid grid-cols-1 lg:grid-cols-5 gap-8 items-start">
+              {/* Left Log List (40%) */}
+              <div className="lg:col-span-2 space-y-4 max-h-[500px] overflow-y-auto pr-2">
+                {demoTrends.map((trend, idx) => (
+                  <SignalLogEntry
+                    key={trend.id}
+                    index={idx}
+                    name={trend.name}
+                    stage={trend.stage}
+                    timestamp={trend.timestamp}
+                    momentum={trend.momentum}
+                    isSelected={selectedDemoId === trend.id}
+                    onClick={() => setSelectedDemoId(trend.id)}
+                  />
+                ))}
               </div>
 
-              {/* Right Column (60%): Interactive Globe */}
-              <div className="lg:col-span-7 h-[400px] lg:h-auto min-h-[350px] relative rounded-2xl bg-[#07070b]/60 border border-indigo-500/10 overflow-hidden">
-                
-                {/* Visual telemetry overlays */}
-                <div className="absolute top-4 left-4 z-20 pointer-events-none font-mono text-[9px] text-slate-500">
-                  SPATIAL SIGNAL TELEMETRY ACTIVE
+              {/* Right Radar Viewer (60%) */}
+              <div className="lg:col-span-3 flex flex-col items-center justify-center p-8 bg-[#0c0c14]/40 border border-indigo-500/10 rounded-2xl relative h-[500px]">
+                {/* Console Chrome info */}
+                <div className="absolute top-4 left-4 text-[9px] font-mono text-indigo-400/50 uppercase tracking-widest">
+                  TRACKING AREA // SECTOR_G12
+                </div>
+                <div className="absolute top-4 right-4 text-[9px] font-mono text-indigo-400/50 uppercase tracking-widest">
+                  COORDS: 42.10N / 87.52W
                 </div>
 
-                <div className="absolute bottom-4 right-4 z-20 pointer-events-none bg-[#0c0c14]/80 p-2.5 rounded-lg border border-indigo-500/20 font-mono text-[9px] text-indigo-300">
-                  {selectedTrendId ? (
-                    <div className="flex flex-col gap-0.5">
-                      <div className="text-[10px] text-emerald-400 font-bold">NODE LOCK: {demoNodes.find(n => n.id === selectedTrendId)?.name.toUpperCase()}</div>
-                      <div>CAMERA PATH RESOLVED: 3D ANGLE FIXED</div>
-                    </div>
-                  ) : (
-                    <div className="flex flex-col gap-0.5">
-                      <div>GLOW ORBITS ACTIVE • AUTO ROTATION: 0.4X</div>
-                      <div>SECTOR SCANNING CO-EQUAL ENGINES</div>
-                    </div>
+                <div className="w-full max-w-[380px] aspect-square flex items-center justify-center relative">
+                  {mounted && (
+                    <RadarInstrument
+                      blips={demoTrends.map(d => ({
+                        id: d.id,
+                        name: d.name,
+                        stage: d.stage,
+                        x: d.x,
+                        y: d.y,
+                        momentum: d.momentum,
+                      }))}
+                      selectedId={selectedDemoId}
+                      onBlipClick={(b) => setSelectedDemoId(b.id)}
+                      size="xl"
+                    />
                   )}
                 </div>
 
-                {mounted && (
-                  <TrendGlobe interactive={true} opacity={1} demo={true} />
-                )}
+                <div className="mt-6 text-center text-xs font-mono text-slate-500">
+                  Click log entries or radar blips to target specific signal telemetry
+                </div>
               </div>
-
             </div>
           </PageContainer>
         </section>
 
-        {/* SECTION 4 — DUAL ENGINE EXPLANATION */}
-        <section className="py-24 md:py-32 border-t border-indigo-500/10 bg-[#07070b]/60 relative z-10">
+        {/* SECTION 4 — DUAL PREDICTION SECTION */}
+        <section className="py-24 md:py-32 border-b border-indigo-500/5 bg-[#07070c]/50 relative">
           <PageContainer>
-            
-            {/* Header */}
-            <div className="text-center mb-20 max-w-2xl mx-auto">
-              <span className="font-mono text-xs tracking-[0.25em] text-indigo-400 uppercase">DUAL ENGINE DESIGN</span>
-              <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-100 tracking-tight mt-3">
-                Co-equal analytic engines
+            <div className="text-center max-w-2xl mx-auto mb-16 space-y-4">
+              <span className="text-[10px] font-mono text-indigo-400 font-bold uppercase tracking-[0.25em]">
+                TWO WAYS OF SEEING THE FUTURE
+              </span>
+              <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-100 tracking-tight">
+                We never rely on just one method.
               </h2>
-              <p className="text-slate-400 text-sm mt-3 leading-relaxed">
-                Foresight pairs historical statistical data with generative behavioral models to cross-verify emerging signals.
-              </p>
             </div>
 
-            {/* Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-stretch">
-              
-              {/* Card 1: Empirical Engine */}
-              <div className="glass-panel p-8 rounded-3xl border border-indigo-500/10 flex flex-col justify-between h-full">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-5xl mx-auto items-stretch mb-12">
+              {/* Prediction Card 1 */}
+              <div className="bg-[#0c0c14]/60 border border-indigo-500/10 p-8 rounded-2xl flex flex-col justify-between gap-8 hover:border-indigo-500/25 transition-all duration-300">
                 <div className="space-y-4">
-                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-300 text-xs font-mono tracking-wider uppercase">
-                    ENGINE A
+                  <div className="flex justify-between items-center">
+                    <span className="text-[9px] font-mono text-indigo-400 bg-indigo-500/5 px-2 py-0.5 rounded border border-indigo-500/10 tracking-widest uppercase">
+                      INSTRUMENT_A
+                    </span>
+                    <span className="text-[10px] font-mono text-emerald-400 flex items-center gap-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 pulse-dot" />
+                      DATA_FEED_OK
+                    </span>
                   </div>
-                  <h3 className="text-2xl font-bold text-slate-100">Statistical Forecast</h3>
-                  <p className="text-xs font-mono text-slate-500 uppercase tracking-widest">Based on real historical signal data</p>
-                  <p className="text-slate-400 text-sm leading-relaxed pt-2">
-                    Six forecasting models (Prophet, ARIMA, LSTM, Transformer, ExponentialSmoothing, Theta) are fitted to the trend&apos;s actual signal volume history. The ensemble produces a 21-day forecast with confidence intervals, a predicted peak day, and a mainstream ETA.
-                  </p>
-                </div>
-                
-                {/* SVG Visual */}
-                <div className="h-32 w-full border border-indigo-500/10 rounded-xl bg-[#050508]/60 p-4 mt-auto flex items-center justify-center overflow-hidden">
-                  <svg className="w-full h-full text-indigo-500/40" viewBox="0 0 400 80">
-                    <path d="M 10 70 Q 100 70 150 50 T 250 20 T 350 40" fill="none" stroke="currentColor" strokeWidth="2" />
-                    {/* Shading area */}
-                    <path d="M 10 70 Q 100 70 150 50 T 250 20 T 350 40 L 350 60 Q 250 40 150 60 T 10 70 Z" fill="currentColor" className="opacity-10" />
-                    <line x1="250" y1="20" x2="250" y2="70" stroke="currentColor" strokeWidth="1" strokeDasharray="3,3" />
-                    <circle cx="250" cy="20" r="3" fill="#6366f1" />
-                  </svg>
-                </div>
-              </div>
-
-              {/* Card 2: Simulation Engine */}
-              <div className="glass-panel p-8 rounded-3xl border border-indigo-500/10 flex flex-col justify-between h-full">
-                <div className="space-y-4">
-                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-500/10 border border-purple-500/20 text-purple-300 text-xs font-mono tracking-wider uppercase">
-                    ENGINE B
-                  </div>
-                  <h3 className="text-2xl font-bold text-slate-100">Agent Simulation</h3>
-                  <p className="text-xs font-mono text-slate-500 uppercase tracking-widest">Based on synthetic social behavior</p>
-                  <p className="text-slate-400 text-sm leading-relaxed pt-2">
-                    MiroFish spawns LLM-driven agents who read the trend&apos;s seed content and simulate how a social platform would react — posting, replying, and engaging. The virality coefficient is derived from engagement structure, participant diversity, and sentiment trajectory.
+                  <h3 className="text-lg font-bold text-slate-100">The Data-Driven Prediction</h3>
+                  <p className="text-sm text-slate-400 leading-relaxed">
+                    Built from real historical patterns — how similar topics have grown and faded before, tracked, measured, and calculated.
                   </p>
                 </div>
 
-                {/* SVG Visual */}
-                <div className="h-32 w-full border border-indigo-500/10 rounded-xl bg-[#050508]/60 p-4 mt-auto flex items-center justify-center overflow-hidden">
-                  <svg className="w-full h-full text-purple-500/40" viewBox="0 0 400 80">
-                    <circle cx="50" cy="40" r="4" fill="currentColor" />
-                    <circle cx="120" cy="25" r="5" fill="#a855f7" />
-                    <circle cx="120" cy="55" r="4" fill="currentColor" />
-                    <circle cx="200" cy="40" r="6" fill="#a855f7" />
-                    <circle cx="280" cy="20" r="4" fill="currentColor" />
-                    <circle cx="280" cy="60" r="5" fill="#a855f7" />
-                    <circle cx="350" cy="40" r="4" fill="currentColor" />
-                    
-                    {/* Connections */}
-                    <line x1="50" y1="40" x2="120" y2="25" stroke="currentColor" strokeWidth="1" />
-                    <line x1="50" y1="40" x2="120" y2="55" stroke="currentColor" strokeWidth="0.5" />
-                    <line x1="120" y1="25" x2="200" y2="40" stroke="currentColor" strokeWidth="1" />
-                    <line x1="120" y1="55" x2="200" y2="40" stroke="currentColor" strokeWidth="1" />
-                    <line x1="200" y1="40" x2="280" y2="20" stroke="currentColor" strokeWidth="1" />
-                    <line x1="200" y1="40" x2="280" y2="60" stroke="currentColor" strokeWidth="0.5" />
-                    <line x1="280" y1="20" x2="350" y2="40" stroke="currentColor" strokeWidth="1" />
-                    <line x1="280" y1="60" x2="350" y2="40" stroke="currentColor" strokeWidth="1" />
-                  </svg>
+                {/* Oscilloscope Waveform visual */}
+                <div className="bg-[#050508]/80 rounded-xl p-4 border border-indigo-500/5">
+                  <Waveform
+                    data={activeTrend.waveform}
+                    predictionLength={3}
+                    height={100}
+                    uncertaintyWidth={8}
+                    confidenceLabel="Forecast based on historic signals"
+                  />
                 </div>
               </div>
 
+              {/* Prediction Card 2 */}
+              <div className="bg-[#0c0c14]/60 border border-indigo-500/10 p-8 rounded-2xl flex flex-col justify-between gap-8 hover:border-indigo-500/25 transition-all duration-300">
+                <div className="space-y-4">
+                  <div className="flex justify-between items-center">
+                    <span className="text-[9px] font-mono text-[#8b5cf6] bg-[#8b5cf6]/5 px-2 py-0.5 rounded border border-[#8b5cf6]/10 tracking-widest uppercase">
+                      INSTRUMENT_B
+                    </span>
+                    <span className="text-[10px] font-mono text-emerald-400 flex items-center gap-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 pulse-dot" />
+                      SIM_RUN_OK
+                    </span>
+                  </div>
+                  <h3 className="text-lg font-bold text-slate-100">The Simulated Reaction</h3>
+                  <p className="text-sm text-slate-400 leading-relaxed">
+                    A live simulation of how real people would actually respond, post, and discuss this topic across different communities.
+                  </p>
+                </div>
+
+                {/* Simulated persona chatter visual */}
+                <div className="bg-[#050508]/80 rounded-xl p-4 border border-indigo-500/5 h-[130px] overflow-hidden flex flex-col justify-center gap-3">
+                  {activeTrend.simulatedPosts.map((p, i) => (
+                    <div key={i} className="text-[10px] font-mono flex items-start gap-2">
+                      <span className="text-[#8b5cf6] shrink-0">@{p.user}:</span>
+                      <span className="text-slate-400 leading-normal truncate">{p.text}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
 
-            {/* Bottom Callout */}
-            <div className="text-center mt-12 text-slate-400 text-sm italic max-w-lg mx-auto">
-              {"\"Both engines run independently. Neither validates the other. You see both, and you decide.\""}
+            <div className="text-center text-xs italic text-slate-500 font-medium">
+              &quot;Two completely different ways of predicting the future. We show you both, so you get the full picture.&quot;
             </div>
-
           </PageContainer>
         </section>
 
-        {/* SECTION 5 — HONEST CAPABILITIES SECTION */}
-        <section className="py-24 md:py-32 border-t border-indigo-500/10 bg-[#050508] relative z-10">
+        {/* SECTION 5 — WHAT YOU ACTUALLY GET */}
+        <section className="py-24 md:py-32 border-b border-indigo-500/5 bg-[#050508] relative">
           <PageContainer>
-            
-            {/* Section grid */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-12 text-left">
-              
-              {/* Column 1 */}
-              <div className="space-y-3">
-                <span className="p-2.5 bg-indigo-500/10 border border-indigo-500/20 rounded-xl text-indigo-400 inline-block">
-                  <Network className="w-5 h-5" />
-                </span>
-                <h3 className="text-lg font-bold text-slate-200">50+ Signal Sources</h3>
-                <p className="text-slate-400 text-sm leading-relaxed">
-                  Continuously ingesting from Reddit, Twitter, HackerNews, Discord, YouTube, TikTok, and more.
-                </p>
-              </div>
-
-              {/* Column 2 */}
-              <div className="space-y-3">
-                <span className="p-2.5 bg-indigo-500/10 border border-indigo-500/20 rounded-xl text-indigo-400 inline-block">
-                  <LineChart className="w-5 h-5" />
-                </span>
-                <h3 className="text-lg font-bold text-slate-200">1–3 Week Early Warning</h3>
-                <p className="text-slate-400 text-sm leading-relaxed">
-                  The ensemble typically detects emerging trends before they reach mainstream platforms — though prediction accuracy depends on signal volume and trend type.
-                </p>
-              </div>
-
-              {/* Column 3 */}
-              <div className="space-y-3">
-                <span className="p-2.5 bg-indigo-500/10 border border-indigo-500/20 rounded-xl text-indigo-400 inline-block">
-                  <Sparkles className="w-5 h-5" />
-                </span>
-                <h3 className="text-lg font-bold text-slate-200">Two Independent Methods</h3>
-                <p className="text-slate-400 text-sm leading-relaxed">
-                  Statistical forecasting from real data. Agent simulation from synthetic behavior. Cross-reference both to form your own view.
-                </p>
-              </div>
-
+            <div className="max-w-2xl mb-16">
+              <span className="text-[10px] font-mono text-indigo-400 font-bold uppercase tracking-[0.25em] block mb-3">
+                PRODUCT SUMMARY
+              </span>
+              <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-100 tracking-tight">
+                What you actually get
+              </h2>
             </div>
 
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+              <div className="flex items-start gap-4 p-6 bg-[#0c0c14]/40 border border-indigo-500/10 rounded-xl">
+                <CheckCircle className="w-5 h-5 text-indigo-400 shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <h4 className="text-sm font-bold text-slate-200">Real trends, spotted early</h4>
+                  <p className="text-xs text-slate-400 leading-relaxed">
+                    Not just what is already viral everywhere else. We identify patterns at the conversational fringes.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-4 p-6 bg-[#0c0c14]/40 border border-indigo-500/10 rounded-xl">
+                <CheckCircle className="w-5 h-5 text-indigo-400 shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <h4 className="text-sm font-bold text-slate-200">Two independent predictions</h4>
+                  <p className="text-xs text-slate-400 leading-relaxed">
+                    Volume data trends combined with agentic simulation modeling, ensuring you&apos;re never relying on a single metric.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-4 p-6 bg-[#0c0c14]/40 border border-indigo-500/10 rounded-xl">
+                <CheckCircle className="w-5 h-5 text-indigo-400 shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <h4 className="text-sm font-bold text-slate-200">New signals continuously</h4>
+                  <p className="text-xs text-slate-400 leading-relaxed">
+                    A dynamic log that scans the internet live, rather than delivering a static PDF report that becomes stale instantly.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-4 p-6 bg-[#0c0c14]/40 border border-indigo-500/10 rounded-xl">
+                <CheckCircle className="w-5 h-5 text-indigo-400 shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <h4 className="text-sm font-bold text-slate-200">Free to start exploring</h4>
+                  <p className="text-xs text-slate-400 leading-relaxed">
+                    Create a sandbox login and see real predictions for emerging topics before committing to anything.
+                  </p>
+                </div>
+              </div>
+            </div>
           </PageContainer>
         </section>
 
         {/* SECTION 6 — CTA FOOTER */}
-        <section className="py-24 md:py-32 border-t border-indigo-500/10 relative z-10 bg-[#07070b]/60 overflow-hidden">
-          {/* Visual glow backdrop */}
-          <div className="absolute top-[50%] left-[50%] -translate-x-1/2 -translate-y-1/2 w-[350px] h-[350px] bg-indigo-600/10 rounded-full blur-[100px] pointer-events-none"></div>
+        <section className="py-24 md:py-32 relative bg-[#07070b]/60 overflow-hidden border-b border-indigo-500/5">
+          {/* Subtle static rings in the background */}
+          <div className="absolute inset-0 flex items-center justify-center opacity-[0.04] pointer-events-none scale-150">
+            <div className="w-[600px] h-[600px] rounded-full border border-indigo-500 flex items-center justify-center">
+              <div className="w-[450px] h-[450px] rounded-full border border-indigo-500 flex items-center justify-center">
+                <div className="w-[300px] h-[300px] rounded-full border border-indigo-500" />
+              </div>
+            </div>
+          </div>
 
           <PageContainer>
-            <div className="max-w-4xl mx-auto text-center relative z-10 space-y-6">
-              <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-slate-100">
-                Start detecting signals before they surface.
+            <div className="max-w-xl mx-auto text-center space-y-8 relative z-10">
+              <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-100 tracking-tight leading-tight">
+                Start detecting signals <br />before they surface.
               </h2>
-              <p className="text-slate-400 text-base max-w-md mx-auto">
-                Free tier includes 5 trend alerts per day. <br /> No credit card required.
-              </p>
-              
-              <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
+              <div className="flex flex-col items-center gap-3">
                 <Link
                   href="/signup"
-                  className="w-full sm:w-auto inline-flex items-center justify-center bg-indigo-600 hover:bg-indigo-500 text-white font-medium py-3.5 px-8 rounded-xl transition-all duration-300 hover:shadow-[0_0_45px_rgba(99,102,241,0.45)] text-sm gap-2"
+                  className="px-8 py-3.5 rounded-xl bg-indigo-600 text-white font-mono text-sm font-semibold tracking-wider hover:bg-indigo-500 transition-all duration-300 shadow-lg shadow-indigo-600/20 cursor-pointer"
                 >
-                  Create free account
-                  <ArrowRight className="w-4 h-4" />
+                  Create your radar account
                 </Link>
-                <Link
-                  href="/api-docs"
-                  className="w-full sm:w-auto inline-flex items-center justify-center bg-[#0c0c14]/40 hover:bg-[#0c0c14]/80 border border-indigo-500/15 hover:border-indigo-500/30 text-slate-300 font-medium py-3.5 px-8 rounded-xl backdrop-blur-md transition-all duration-300 text-sm gap-2"
-                >
-                  <BookOpen className="w-4 h-4" />
-                  View API documentation
-                </Link>
+                <span className="text-[10px] font-mono text-slate-500 uppercase tracking-widest">
+                  No credit card required // Sandbox access free
+                </span>
               </div>
             </div>
           </PageContainer>
         </section>
 
         {/* FOOTER */}
-        <footer className="border-t border-indigo-500/10 bg-[#050508] py-24 md:py-32 relative z-10">
+        <footer className="bg-[#050508] py-16 text-slate-500 border-t border-indigo-500/5 text-sm">
           <PageContainer>
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-10">
-              
-              {/* Brand column (5 cols) */}
-              <div className="md:col-span-5 space-y-4">
-                <Link href="/" className="inline-flex items-center gap-2 group">
-                  <span className="font-mono tracking-widest text-lg font-bold text-indigo-400 transition-colors duration-200 group-hover:text-indigo-300">
+            <div className="grid grid-cols-1 md:grid-cols-6 gap-8">
+              {/* Brand and Copyright */}
+              <div className="md:col-span-2 space-y-4">
+                <div className="flex items-center gap-2">
+                  <span className="font-mono tracking-widest text-lg font-bold text-indigo-400">
                     FORESIGHT
                   </span>
-                  <div className="w-2.5 h-2.5 rounded-full bg-indigo-400 pulse-dot" />
-                </Link>
-                <p className="text-slate-400 text-sm max-w-sm">
-                  Next-generation signal intelligence command center monitoring social dynamics and forecasting global semantic trajectories.
+                  <div className="w-1.5 h-1.5 rounded-full bg-indigo-400 pulse-dot" />
+                </div>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Predictive signal radar for early internet trend detection and cascade simulation.
                 </p>
+                <div className="text-xs font-mono text-slate-600">
+                  © 2026 Foresight AI. All rights reserved.
+                </div>
               </div>
 
-              {/* Links column 1 (Product) */}
-              <div className="md:col-span-2 space-y-3">
-                <div className="text-xs font-bold font-mono tracking-widest text-slate-500 uppercase">Product</div>
-                <ul className="space-y-2 text-sm text-slate-400">
-                  <li><Link href="/dashboard" className="hover:text-indigo-400 transition-colors">Dashboard</Link></li>
-                  <li><Link href="/feed" className="hover:text-indigo-400 transition-colors">Live Feed</Link></li>
-                  <li><Link href="/search" className="hover:text-indigo-400 transition-colors">Global Search</Link></li>
-                </ul>
-              </div>
-
-              {/* Links column 2 (Developers) */}
-              <div className="md:col-span-2 space-y-3">
-                <div className="text-xs font-bold font-mono tracking-widest text-slate-500 uppercase">Developers</div>
-                <ul className="space-y-2 text-sm text-slate-400">
+              {/* Links columns */}
+              <div className="md:col-span-1" />
+              
+              <div className="md:col-span-1 space-y-3">
+                <div className="text-xs font-bold font-mono tracking-widest text-slate-400 uppercase">Product</div>
+                <ul className="space-y-2 text-xs">
+                  <li><Link href="/dashboard" className="hover:text-indigo-400 transition-colors">Console</Link></li>
+                  <li><Link href="/explore" className="hover:text-indigo-400 transition-colors">Explore</Link></li>
                   <li><Link href="/api-docs" className="hover:text-indigo-400 transition-colors">API Docs</Link></li>
-                  <li><Link href="/status" className="hover:text-indigo-400 transition-colors">System Status</Link></li>
-                  <li><a href="https://github.com/Shlok148Dev/Foresight.ai" className="hover:text-indigo-400 transition-colors">GitHub</a></li>
                 </ul>
               </div>
 
-              {/* Links column 3 (Company) */}
-              <div className="md:col-span-3 space-y-3">
-                <div className="text-xs font-bold font-mono tracking-widest text-slate-500 uppercase">Company</div>
-                <ul className="space-y-2 text-sm text-slate-400">
-                  <li><Link href="/about" className="hover:text-indigo-400 transition-colors">About Us</Link></li>
-                  <li><Link href="/privacy" className="hover:text-indigo-400 transition-colors">Privacy Policy</Link></li>
-                  <li><Link href="/terms" className="hover:text-indigo-400 transition-colors">Terms of Service</Link></li>
+              <div className="md:col-span-1 space-y-3">
+                <div className="text-xs font-bold font-mono tracking-widest text-slate-400 uppercase">Sandbox</div>
+                <ul className="space-y-2 text-xs">
+                  <li><Link href="/login" className="hover:text-indigo-400 transition-colors">Login</Link></li>
+                  <li><Link href="/signup" className="hover:text-indigo-400 transition-colors">Register</Link></li>
                 </ul>
               </div>
 
-            </div>
-
-            {/* Bottom Bar */}
-            <div className="border-t border-indigo-500/5 pt-8 mt-12 flex flex-col sm:flex-row justify-between items-center text-xs text-slate-500 gap-4">
-              <div>
-                © 2026 Foresight AI · Built by Shlok Tiwari
-              </div>
-              <div className="flex gap-4">
-                <a href="#" className="hover:text-slate-400 transition-colors">Status</a>
-                <a href="#" className="hover:text-slate-400 transition-colors">Security</a>
+              <div className="md:col-span-1 space-y-3">
+                <div className="text-xs font-bold font-mono tracking-widest text-slate-400 uppercase">Github</div>
+                <ul className="space-y-2 text-xs font-mono text-slate-600">
+                  <li>Shlok148Dev</li>
+                  <li>Foresight.ai</li>
+                </ul>
               </div>
             </div>
           </PageContainer>

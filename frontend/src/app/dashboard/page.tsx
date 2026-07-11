@@ -1,237 +1,218 @@
-'use client';
+"use client";
 
-import { useEffect, useState } from 'react';
-import { useTrendStore, Trend } from '@/store/trends';
-import { useDetections } from '@/hooks/useSignals';
-import { useRealtimeTrends } from '@/hooks/useRealtimeTrends';
-import Navbar from '@/components/nav/Navbar';
-import PageTransition from '@/components/motion/PageTransition';
-import dynamic from 'next/dynamic';
+import { useEffect, useState, useMemo } from "react";
+import { useRouter } from "next/navigation";
+import { useDetections } from "@/hooks/useSignals";
+import { useRealtimeTrends } from "@/hooks/useRealtimeTrends";
+import Navbar from "@/components/nav/Navbar";
+import PageTransition from "@/components/motion/PageTransition";
+import RadarInstrument, { RadarBlip } from "@/components/radar/RadarInstrument";
+import SignalLogEntry from "@/components/radar/SignalLogEntry";
+import StatCard from "@/components/ui/StatCard";
+import { Terminal, ShieldAlert } from "lucide-react";
 
-const TrendGlobe = dynamic(() => import('@/components/3d/TrendGlobe'), {
-  ssr: false,
-  loading: () => (
-    <div className="flex h-[500px] w-full items-center justify-center rounded-xl border border-[var(--color-border)] bg-surface/50 backdrop-blur-md">
-      <div className="flex flex-col items-center gap-3">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-[var(--color-primary)] border-t-transparent"></div>
-        <div className="text-xs font-mono text-[var(--color-text-secondary)] tracking-widest uppercase animate-pulse">
-          Loading 3D Globe Projection...
-        </div>
-      </div>
-    </div>
-  ),
-});
-import AnimatedStatCard from '@/components/dashboard/AnimatedStatCard';
-import EmergingStrip from '@/components/dashboard/EmergingStrip';
-import TrendCard from '@/components/trends/TrendCard';
-import TrendCardSkeleton from '@/components/trends/TrendCardSkeleton';
+// Hash trend ID to deterministic radar coordinate
+function getDeterministicCoords(id: string, stage: string) {
+  let hash = 0;
+  for (let i = 0; i < id.length; i++) {
+    hash = id.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  
+  let radius = 25;
+  if (stage === "emerging") radius = 32 + (Math.abs(hash) % 12);
+  else if (stage === "trending") radius = 10 + (Math.abs(hash) % 15);
+  else if (stage === "declining") radius = 22 + (Math.abs(hash) % 10);
 
-// --- Mock Data Generator ---
-function generateMockTrends(count = 20): Trend[] {
-  const names = [
-    'NeuralLace', 'SilentDisco', 'QuantumSkin',
-    'VoidAesthetic', 'SyntheticDrift',
-    'MicroCulture', 'PlatformDecay', 'NoiseCore',
-    'GhostCommerce', 'LiminalSpaces',
-  ];
-  const platforms = [
-    'reddit', 'twitter', 'discord',
-    'hackernews', 'tiktok',
-  ];
-  const statuses = [
-    'emerging', 'trending', 'declining',
-  ] as const;
+  const angle = (Math.abs(hash) % 360) * (Math.PI / 180);
+  const x = Math.round(Math.cos(angle) * radius);
+  const y = Math.round(Math.sin(angle) * radius);
 
-  return Array.from({ length: count }, (_, i) => ({
-    id: `mock-${i}-${Date.now()}`,
-    name: names[i % names.length] + ` ${i + 1}`,
-    status: statuses[i % 3],
-    virality_score: Math.floor(Math.random() * 100),
-    confidence: Math.random(),
-    platforms: [platforms[i % platforms.length]],
-    signal_count: Math.floor(Math.random() * 10000),
-    first_seen: new Date(
-      Date.now() - Math.random() * 7 * 86400000
-    ).toISOString(),
-    description: 'An emerging cultural signal...',
-  }));
+  return { x, y };
 }
 
 export default function Dashboard() {
+  const router = useRouter();
   const [mounted, setMounted] = useState(false);
-  const { trends, setTrends, selectedTrendId, updateTrend } = useTrendStore();
-  const [signalsPerMin, setSignalsPerMin] = useState(1847);
+  const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
 
-  // Fetch real trends using React Query
-  const { data: detectionsData } = useDetections({ limit: 50 });
+  // Fetch real trends
+  const { data: detectionsData, isLoading } = useDetections({ limit: 50 });
   
-  // Activate live websocket stream listener
+  // websocket live channel listener
   useRealtimeTrends();
 
   useEffect(() => {
     setMounted(true);
-
-    // Signals per minute live indicator update
-    const signalInterval = setInterval(() => {
-      setSignalsPerMin((prev) => prev + Math.floor(Math.random() * 11) - 5);
-    }, 2000);
-
-    return () => {
-      clearInterval(signalInterval);
-    };
   }, []);
 
-  // Sync REST API trends to the Zustand store
+  // Map API trends to dashboard entries
+  const trendsList = useMemo(() => {
+    if (!detectionsData?.trends || detectionsData.trends.length === 0) {
+      // Fallback to populated mock trends if DB is empty or still warming up
+      return [
+        {
+          id: "mock-1",
+          topic: "Quantum Qubit Coherence Scaling",
+          stage: "emerging",
+          momentum: 94,
+          first_seen: new Date().toISOString(),
+        },
+        {
+          id: "mock-2",
+          topic: "Autonomous Spatial Navigation",
+          stage: "trending",
+          momentum: 88,
+          first_seen: new Date(Date.now() - 3600000).toISOString(),
+        },
+        {
+          id: "mock-3",
+          topic: "AI Compiler Optimization Layers",
+          stage: "emerging",
+          momentum: 81,
+          first_seen: new Date(Date.now() - 7200000).toISOString(),
+        },
+        {
+          id: "mock-4",
+          topic: "Sodium-Ion Cathode Upgrades",
+          stage: "emerging",
+          momentum: 74,
+          first_seen: new Date(Date.now() - 10800000).toISOString(),
+        }
+      ];
+    }
+
+    return detectionsData.trends.map((t: any) => {
+      const stage = t.stage === "peaking" || t.stage === "accelerating" ? "trending" : (t.stage === "declining" ? "declining" : "emerging");
+      return {
+        id: String(t.id),
+        topic: t.topic,
+        stage,
+        momentum: t.metadata?.virality_score || Math.floor(t.velocity * 10) || 75,
+        first_seen: t.first_seen,
+      };
+    });
+  }, [detectionsData]);
+
+  // Set default selected item
   useEffect(() => {
-    if (detectionsData?.trends && detectionsData.trends.length > 0) {
-      const mapped = detectionsData.trends.map((t: any) => ({
+    if (trendsList.length > 0 && !selectedId) {
+      setSelectedId(trendsList[0].id);
+    }
+  }, [trendsList, selectedId]);
+
+  // Format blips for the radar view
+  const radarBlips = useMemo<RadarBlip[]>(() => {
+    return trendsList.map((t: any) => {
+      const coords = getDeterministicCoords(t.id, t.stage);
+      return {
         id: t.id,
         name: t.topic,
-        status: t.stage === 'peaking' || t.stage === 'accelerating' ? 'trending' : (t.stage === 'declining' ? 'declining' : 'emerging'),
-        virality_score: t.metadata?.virality_score || Math.floor(t.velocity * 10) || 15,
-        confidence: t.confidence,
-        platforms: t.platforms || [],
-        signal_count: t.signal_count || 0,
-        first_seen: t.first_seen,
-        description: t.description,
-      }));
-      setTrends(mapped);
-    } else if (mounted && (!detectionsData?.trends || detectionsData.trends.length === 0)) {
-      // Fallback to mock data if DB has no trends yet
-      setTrends(generateMockTrends(20));
-    }
-  }, [detectionsData, setTrends, mounted]);
-
-  // Dynamically fetch details for clicked/selected trend
-  useEffect(() => {
-    if (!selectedTrendId) return;
-
-    // Async fetch details
-    import('@/lib/api').then(({ detectionsApi }) => {
-      // 1. Forecast
-      detectionsApi.getForecast(selectedTrendId)
-        .then((res) => {
-          if (res.data && res.data.status === 'success') {
-            updateTrend(selectedTrendId, {
-              virality_score: res.data.virality_score,
-              peak_day: res.data.peak_day,
-              mainstream_eta: res.data.mainstream_eta,
-            });
-          }
-        })
-        .catch((err) => console.error('Failed to fetch trend forecast:', err));
-
-      // 2. Propagation Graph
-      detectionsApi.getPropagation(selectedTrendId)
-        .then((res) => {
-          if (res.data && res.data.status === 'success') {
-            updateTrend(selectedTrendId, {
-              propagationData: {
-                nodes: res.data.nodes || [],
-                edges: res.data.edges || [],
-                algorithm: res.data.algorithm || 'graphsage',
-              }
-            });
-          }
-        })
-        .catch((err) => console.error('Failed to fetch propagation data:', err));
-
-      // 3. Anomalies
-      detectionsApi.getAnomalies(selectedTrendId)
-        .then((res) => {
-          if (res.data && res.data.status === 'success') {
-            updateTrend(selectedTrendId, {
-              anomaliesData: res.data.anomalies || [],
-            });
-          }
-        })
-        .catch((err) => console.error('Failed to fetch anomalies:', err));
-
-      // 4. Comparison
-      detectionsApi.getComparison(selectedTrendId)
-        .then((res) => {
-          if (res.data && res.data.status === 'success') {
-            updateTrend(selectedTrendId, {
-              comparisonData: res.data,
-            });
-          }
-        })
-        .catch((err) => console.error('Failed to fetch comparison data:', err));
+        stage: t.stage as "emerging" | "trending" | "declining",
+        x: coords.x,
+        y: coords.y,
+        momentum: t.momentum,
+      };
     });
-  }, [selectedTrendId, updateTrend]);
+  }, [trendsList]);
 
   return (
     <PageTransition>
       <Navbar />
-      <main className="min-h-screen pt-24 px-4 md:px-6 max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-5 gap-6 relative">
+
+      <main className="min-h-screen pt-24 pb-16 px-4 md:px-6 max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-5 gap-8 relative z-10 grain">
         
-        {/* Left Column (3 cols, ~60% on desktop): Sticky 3D Globe */}
-        <div className="lg:col-span-3 h-[50vh] lg:h-[calc(100vh-120px)] lg:sticky lg:top-24 bg-[var(--color-bg-surface)] border border-[var(--color-border)] rounded-xl overflow-hidden shadow-2xl flex flex-col justify-between">
-          <div className="p-6 border-b border-[var(--color-border)] bg-[#050508]/10 backdrop-blur-sm relative z-10 flex items-center justify-between">
-            <div>
-              <h2 className="text-sm font-bold tracking-wider font-mono text-[var(--color-text-primary)]">
-                GLOBAL SIGNAL MONITOR
-              </h2>
-              <p className="text-[11px] text-[var(--color-text-secondary)] font-mono">
-                Click nodes to examine predictive scores
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-indigo-500 pulse-dot" />
-              <span className="text-[10px] font-bold font-mono text-[var(--color-text-secondary)] uppercase">
-                Active Simulation
+        {/* Left Column (3 cols): Stats & Signals Log */}
+        <div className="lg:col-span-3 space-y-8 animate-signal-fade-in">
+          
+          {/* Stat Metrics Header */}
+          <div className="grid grid-cols-3 gap-4">
+            <StatCard title="New Today" value={trendsList.filter((t: any) => t.stage === "emerging").length || 3} index={0} badge="+15%" />
+            <StatCard title="Avg Momentum" value={Math.round(trendsList.reduce((acc: number, curr: any) => acc + curr.momentum, 0) / trendsList.length) || 82} index={1} />
+            <StatCard title="Tracking Signals" value={trendsList.length * 85 || 340} index={2} badge="Live" badgeColor="text-[#10b981]" />
+          </div>
+
+          {/* Log Area */}
+          <div className="space-y-4">
+            <div className="flex items-center justify-between border-b border-indigo-500/10 pb-3">
+              <div className="flex items-center gap-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-indigo-400 pulse-dot" />
+                <h3 className="text-xs font-bold font-mono text-indigo-400 uppercase tracking-widest">
+                  Signal Transmission Stream
+                </h3>
+              </div>
+              <span className="text-[10px] font-mono text-slate-500 uppercase">
+                Showing {trendsList.length} logs
               </span>
             </div>
-          </div>
-          
-          <div className="flex-grow relative">
-            {mounted ? (
-              <TrendGlobe interactive={true} opacity={1} />
+
+            {/* List */}
+            {isLoading ? (
+              <div className="space-y-4">
+                {Array.from({ length: 4 }).map((_, idx) => (
+                  <div key={idx} className="h-28 w-full skeleton opacity-50" />
+                ))}
+              </div>
             ) : (
-              <div className="absolute inset-0 flex items-center justify-center">
-                <span className="text-xs font-mono text-[var(--color-text-secondary)]">
-                  Warming index engines...
-                </span>
+              <div className="space-y-4">
+                {trendsList.map((trend: any, idx: number) => (
+                  <SignalLogEntry
+                    key={trend.id}
+                    index={idx}
+                    name={trend.topic}
+                    stage={trend.stage as "emerging" | "trending" | "declining"}
+                    timestamp={trend.first_seen}
+                    momentum={trend.momentum}
+                    isSelected={selectedId === trend.id}
+                    onClick={() => {
+                      setSelectedId(trend.id);
+                      // Route to detailed explorer view if already selected/double clicked
+                      if (selectedId === trend.id) {
+                        router.push(`/trends/${trend.id}`);
+                      }
+                    }}
+                  />
+                ))}
               </div>
             )}
           </div>
         </div>
 
-        {/* Right Column (2 cols, ~40% on desktop): Scrollable Feed */}
-        <div className="lg:col-span-2 space-y-6 pb-12">
+        {/* Right Column (2 cols): Radar Viewer console */}
+        <div className="lg:col-span-2 h-[50vh] lg:h-[calc(100vh-140px)] lg:sticky lg:top-24 flex flex-col items-center justify-center p-6 bg-[#0c0c14]/40 border border-indigo-500/10 rounded-2xl relative shadow-xl">
           
-          {/* Metrics bar */}
-          <div className="grid grid-cols-3 gap-4">
-            <AnimatedStatCard title="Trends Today" value={247} badge="+18%" />
-            <AnimatedStatCard title="Avg Virality" value={73} badge="High" badgeColor="text-[var(--color-signal-trending)]" />
-            <AnimatedStatCard title="Signals/min" value={signalsPerMin} />
+          {/* Header Chrome */}
+          <div className="absolute top-4 left-4 flex items-center gap-2">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 pulse-dot" />
+            <span className="text-[9px] font-mono text-indigo-400 uppercase tracking-widest font-semibold">
+              Live Console Radar
+            </span>
           </div>
 
-          {/* Emerging strip */}
-          <EmergingStrip />
-
-          {/* Signal Feed */}
-          <div className="space-y-4">
-            <div className="flex items-center justify-between border-b border-[var(--color-border)] pb-2">
-              <h3 className="text-xs font-bold font-mono text-[var(--color-text-secondary)] uppercase tracking-wider">
-                Trend Propagation Index
-              </h3>
-              <span className="text-[10px] font-mono text-[var(--color-text-secondary)]">
-                Showing top {trends.length} alerts
-              </span>
-            </div>
-
-            <div className="space-y-4">
-              {!mounted
-                ? Array.from({ length: 6 }).map((_, idx) => (
-                    <TrendCardSkeleton key={idx} />
-                  ))
-                : trends.map((trend, index) => (
-                    <TrendCard key={trend.id} trend={trend} index={index} />
-                  ))}
-            </div>
+          <div className="absolute top-4 right-4 text-[9px] font-mono text-slate-500 uppercase tracking-widest">
+            SEC_STATUS: RUNNING
           </div>
 
+          {/* Circular Instrument */}
+          <div className="w-full max-w-[340px] aspect-square flex items-center justify-center relative">
+            {mounted && (
+              <RadarInstrument
+                blips={radarBlips}
+                selectedId={selectedId}
+                onBlipClick={(b) => setSelectedId(b.id)}
+                size="xl"
+              />
+            )}
+          </div>
+
+          {/* Legend and Navigation help */}
+          <div className="mt-8 space-y-2 text-center max-w-xs">
+            <p className="text-xs font-semibold text-slate-200">
+              Interactive Signal Grid
+            </p>
+            <p className="text-[10px] font-mono text-slate-500 leading-normal">
+              Click any contact blip to focus telemetry. Double click a log entry to inspect full predictive models.
+            </p>
+          </div>
         </div>
 
       </main>

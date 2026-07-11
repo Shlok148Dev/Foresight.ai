@@ -50,18 +50,16 @@ export default function Navbar() {
             Dashboard
           </Link>
           <Link
-            href={pathname === '/' ? '#pipeline' : '/dashboard'}
-            onClick={handleScrollTo('pipeline')}
+            href="/explore"
             className="text-sm font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition-colors duration-200"
           >
-            Trends
+            Explore
           </Link>
           <Link
-            href={pathname === '/' ? '#demo' : '/dashboard'}
-            onClick={handleScrollTo('demo')}
+            href="/search"
             className="text-sm font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition-colors duration-200"
           >
-            Propagation
+            Search
           </Link>
           <Link
             href="/api-docs"
