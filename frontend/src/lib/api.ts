@@ -39,6 +39,7 @@ api.interceptors.response.use(
       error.response?.status === 401 &&
       !url.includes("/auth/refresh") &&
       !url.includes("/auth/login") &&
+      !url.includes("/auth/me") &&
       typeof window !== "undefined"
     ) {
       useAuthStore.getState().clearAuth();
