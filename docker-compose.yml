@@ -165,26 +165,6 @@ services:
       kafka:
         condition: service_started
 
-  # ── Frontend (Next.js) ──
-  frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
-    container_name: foresight-frontend
-    ports:
-      - "3000:3000"
-    env_file:
-      - .env
-    environment:
-      - NEXT_PUBLIC_API_URL=http://localhost:8000
-      - NEXT_PUBLIC_WS_URL=ws://localhost:8000/ws
-    volumes:
-      - ./frontend:/app
-      - /app/node_modules
-    depends_on:
-      - gateway
-    command: npm run dev
-
 
   # ── Zookeeper ──
   zookeeper:
