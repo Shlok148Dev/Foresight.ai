@@ -6,12 +6,12 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import { ArrowRight, Lock, Mail, User, ShieldAlert } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
-import RadarInstrument from "@/components/radar/RadarInstrument";
+import { RadarInstrument, type RadarBlip } from "@/components/radar/RadarInstrument";
 
-const signupBlips = [
-  { id: "s-1", name: "Cluster Target A", stage: "emerging" as const, x: -30, y: 10 },
-  { id: "s-2", name: "Cluster Target B", stage: "trending" as const, x: 20, y: 25 },
-  { id: "s-3", name: "Cluster Target C", stage: "emerging" as const, x: 5, y: -30 },
+const signupBlips: RadarBlip[] = [
+  { id: "s-1", angle: 60, distance: 0.5, status: "emerging" as const, label: "Cluster Target A" },
+  { id: "s-2", angle: 150, distance: 0.35, status: "trending" as const, label: "Cluster Target B" },
+  { id: "s-3", angle: 315, distance: 0.65, status: "emerging" as const, label: "Cluster Target C" },
 ];
 
 export default function SignupPage() {

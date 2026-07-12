@@ -6,12 +6,12 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import { ArrowRight, Lock, Mail, ShieldAlert } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
-import RadarInstrument from "@/components/radar/RadarInstrument";
+import { RadarInstrument, type RadarBlip } from "@/components/radar/RadarInstrument";
 
-const loginBlips = [
-  { id: "l-1", name: "Target Alpha", stage: "emerging" as const, x: -20, y: 15 },
-  { id: "l-2", name: "Target Beta", stage: "trending" as const, x: 25, y: -25 },
-  { id: "l-3", name: "Target Gamma", stage: "emerging" as const, x: -10, y: -30 },
+const loginBlips: RadarBlip[] = [
+  { id: "l-1", angle: 45, distance: 0.6, status: "emerging" as const, label: "Target Alpha" },
+  { id: "l-2", angle: 135, distance: 0.45, status: "trending" as const, label: "Target Beta" },
+  { id: "l-3", angle: 280, distance: 0.7, status: "emerging" as const, label: "Target Gamma" },
 ];
 
 export default function LoginPage() {
