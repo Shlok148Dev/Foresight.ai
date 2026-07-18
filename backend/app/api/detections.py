@@ -351,8 +351,12 @@ async def get_trend_propagation(
     if not trend:
         raise HTTPException(status_code=404, detail="Trend not found")
 
-    result = await db.execute(select(Propagation).where(Propagation.trend_id == uid))
-    prop = result.scalar_one_or_none()
+    result = await db.execute(
+        select(Propagation)
+        .where(Propagation.trend_id == uid)
+        .order_by(Propagation.created_at.desc())
+    )
+    prop = result.scalars().first()
 
     if not prop:
         return {
