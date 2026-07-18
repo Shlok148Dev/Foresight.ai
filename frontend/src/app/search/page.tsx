@@ -45,14 +45,16 @@ export default function SearchPage() {
     }
     startTransition(async () => {
       try {
+        const res = await searchApi.search(query);
         const trendsList = res.data?.trends || res.data || [];
         const searchResults = (Array.isArray(trendsList) ? trendsList : []).map((t: any) => {
-          const mappedStatus =
+          const mappedStatus = (
             t.stage === "peaking" || t.stage === "accelerating"
               ? "trending"
               : t.stage === "declining"
               ? "declining"
-              : "emerging";
+              : "emerging"
+          ) as "emerging" | "trending" | "declining";
           return {
             id: t.id || t.trend_id,
             name: t.topic || t.name || "",

@@ -13,7 +13,6 @@ import { PrimaryButton } from "@/components/foresight/PrimaryButton";
 import { RadarLoader } from "@/components/foresight/RadarLoader";
 import { ChevronLeft, Rocket, ShieldQuestion, Scroll, Megaphone } from "lucide-react";
 import { detectionsApi } from "@/lib/api";
-import { communities as mockCommunities } from "@/lib/mock-data";
 import toast from "react-hot-toast";
 
 const personas = [
@@ -21,29 +20,25 @@ const personas = [
     id: "early",
     name: "The Early Adopter",
     icon: Rocket,
-    quote: "Already telling everyone about this before it's cool",
     insight: "This group moves fast and moves on fast — good for early buzz, not long-term attention.",
   },
   {
     id: "skeptic",
     name: "The Skeptic",
     icon: ShieldQuestion,
-    quote: "Seems overhyped, I'll wait and see",
     insight: "Skeptics are still engaging, which is actually a healthy sign — total silence would be worse.",
   },
   {
     id: "casual",
     name: "The Casual Scroller",
     icon: Scroll,
-    quote: "Saw this twice today, kind of interesting",
     insight: "Low-effort engagement means awareness is spreading, even if it's not deep yet.",
   },
   {
     id: "amplifier",
     name: "The Amplifier",
     icon: Megaphone,
-    quote: "This needs to be everywhere, sharing now",
-    insight: "This is the group actually driving the spread — watch how many more of these show up.",
+    insight: "This group actually driving the spread — watch how many more of these show up.",
   },
 ] as const;
 
@@ -72,7 +67,6 @@ const briefs = {
 type PersonaKey = keyof typeof briefs;
 const personaKeys = Object.keys(briefs) as PersonaKey[];
 
-// Helper to safely format relative dates or fallbacks
 function formatSpotted(dateStr?: string) {
   if (!dateStr) return "3 days ago";
   try {
@@ -93,18 +87,21 @@ export default function TrendDetail({ params }: { params: Promise<{ id: string }
   const [forecast, setForecast] = useState<any>(null);
   const [propagation, setPropagation] = useState<any>(null);
   const [anomalies, setAnomalies] = useState<any[]>([]);
+  const [comparison, setComparison] = useState<any>(null);
   const [simRun, setSimRun] = useState(false);
+  const [simLoading, setSimLoading] = useState(false);
   const [selectedPersona, setSelectedPersona] = useState<PersonaKey>("Creator");
 
   useEffect(() => {
     let active = true;
     async function loadTrendData() {
       try {
-        const [trendRes, forecastRes, propRes, anomalyRes] = await Promise.all([
+        const [trendRes, forecastRes, propRes, anomalyRes, comparisonRes] = await Promise.all([
           detectionsApi.get(id),
           detectionsApi.getForecast(id).catch(() => ({ data: null })),
           detectionsApi.getPropagation(id).catch(() => ({ data: null })),
           detectionsApi.getAnomalies(id).catch(() => ({ data: [] })),
+          detectionsApi.getComparison(id).catch(() => ({ data: null })),
         ]);
 
         if (!active) return;
@@ -120,9 +117,12 @@ export default function TrendDetail({ params }: { params: Promise<{ id: string }
         setForecast(forecastRes.data);
         setPropagation(propRes.data);
         setAnomalies(anomalyRes.data || []);
-        
-        // Auto-run simulation if simulated data exists
-        if (trendData.simulated_posts?.length || trendData.metadata?.simulated_posts?.length) {
+        setComparison(comparisonRes?.data || null);
+
+        const compData = comparisonRes?.data;
+        const twActions = compData?.simulated_social_reaction?.twitter_actions || [];
+        const rdActions = compData?.simulated_social_reaction?.reddit_actions || [];
+        if (twActions.length > 0 || rdActions.length > 0) {
           setSimRun(true);
         }
       } catch (err) {
@@ -137,6 +137,26 @@ export default function TrendDetail({ params }: { params: Promise<{ id: string }
       active = false;
     };
   }, [id]);
+
+  const handleRunSimulation = async () => {
+    setSimLoading(true);
+    try {
+      const res = await detectionsApi.getComparison(id);
+      setComparison(res.data);
+      const twActions = res.data?.simulated_social_reaction?.twitter_actions || [];
+      const rdActions = res.data?.simulated_social_reaction?.reddit_actions || [];
+      if (twActions.length > 0 || rdActions.length > 0) {
+        setSimRun(true);
+        toast.success("MiroFish simulation completed successfully!");
+      } else {
+        toast.error("Simulation returned no agent actions. Verify MiroFish service.");
+      }
+    } catch (err) {
+      toast.error("Failed to run MiroFish simulation.");
+    } finally {
+      setSimLoading(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -185,10 +205,12 @@ export default function TrendDetail({ params }: { params: Promise<{ id: string }
       ? "Declining"
       : "Emerging";
 
+  const communityNodes = propagation?.nodes || [];
+
   // Build "where it's spreading" radar blips = communities.
-  const communityBlips: RadarBlip[] = (propagation?.nodes || mockCommunities.slice(0, 10)).map(
+  const communityBlips: RadarBlip[] = communityNodes.map(
     (c: any, i: number) => {
-      const angle = (i / 10) * 360;
+      const angle = (i / Math.max(communityNodes.length, 1)) * 360;
       const influence = c.influence || c.weight || 60;
       const distance = 0.35 + (100 - influence) / 220;
       const status = influence > 80 ? "trending" : influence > 55 ? "emerging" : "steady";
@@ -196,41 +218,77 @@ export default function TrendDetail({ params }: { params: Promise<{ id: string }
     }
   );
 
-  const agreement = trend.agreement || "agree";
+  const agreement = comparison?.directional_agreement || trend.agreement || "agree";
   const agreementMeta = {
+    aligned: { label: "Both predictions agree", color: "var(--signal-emerging)" },
     agree: { label: "Both predictions agree", color: "var(--signal-emerging)" },
     diverge: { label: "These see it differently", color: "var(--signal-trending)" },
     gathering: { label: "Still gathering data", color: "var(--accent-primary)" },
-  }[agreement as "agree" | "diverge" | "gathering"] || {
+  }[agreement as "aligned" | "agree" | "diverge" | "gathering"] || {
     label: "Analyzing signals",
     color: "var(--accent-primary)",
   };
 
-  // Extract wave history and prediction data from backend forecast or fallback
-  const waveHistory = forecast?.history || trend.metadata?.history || [0.3, 0.32, 0.35, 0.42, 0.48, 0.52, 0.6];
-  const wavePrediction = forecast?.prediction || trend.metadata?.prediction || [0.65, 0.72, 0.78, 0.82, 0.8];
+  // Extract wave history and prediction data from comparison empirical ensemble or fallback
+  const rawPredictions = comparison?.empirical_ensemble?.predictions || forecast?.predictions || [];
+  let waveHistory = [0.3, 0.32, 0.35, 0.42, 0.48, 0.52, 0.6];
+  let wavePrediction = [0.65, 0.72, 0.78, 0.82, 0.8];
+  
+  if (rawPredictions.length > 0) {
+    const todayStr = new Date().toISOString().split("T")[0];
+    const maxVal = Math.max(...rawPredictions.map((p: any) => p.predicted_mentions), 1);
+    const minVal = Math.min(...rawPredictions.map((p: any) => p.predicted_mentions), 0);
+    const range = maxVal - minVal || 1;
+    
+    const scaled = rawPredictions.map((p: any) => 0.2 + 0.6 * ((p.predicted_mentions - minVal) / range));
+    const histIdx = rawPredictions.findIndex((p: any) => p.date >= todayStr);
+    
+    if (histIdx !== -1) {
+      waveHistory = scaled.slice(0, histIdx);
+      wavePrediction = scaled.slice(histIdx);
+      if (waveHistory.length === 0) {
+        waveHistory = [scaled[0] || 0.3];
+      }
+    } else {
+      waveHistory = scaled;
+      wavePrediction = [];
+    }
+  }
+
   const peakDate = forecast?.peak_day || trend.metadata?.peak_date || "7 days";
 
-  // Simulated posts list from backend
-  const simulatedPosts =
-    trend.simulated_posts ||
-    trend.metadata?.simulated_posts ||
-    [
-      {
-        id: "p1",
-        persona: "@early_adopter",
-        handle: "chatter",
-        timestamp: "00:05",
-        text: `Starting to see early discussions about ${trend.topic || trend.name} across specialized channels.`,
-      },
-      {
-        id: "p2",
-        persona: "@skeptical_view",
-        handle: "analyst",
-        timestamp: "00:15",
-        text: `Is ${trend.topic || trend.name} actually a persistent shift or just fleeting interest? Let's monitor.`,
-      },
-    ];
+  // Map simulated posts list from comparison simulated social reaction
+  const simReaction = comparison?.simulated_social_reaction;
+  let simulatedPosts: any[] = [];
+  if (simReaction) {
+    const twActions = simReaction.twitter_actions || [];
+    const rdActions = simReaction.reddit_actions || [];
+    const combined = [...twActions, ...rdActions];
+    simulatedPosts = combined.map((act: any, idx: number) => ({
+      id: act.id || `p-${idx}`,
+      persona: `@${act.agent_name || act.agent || "user"}`,
+      handle: act.action_type || "post",
+      timestamp: act.round !== undefined ? `Round ${act.round}` : "00:05",
+      text: act.action_args?.content || act.text || "",
+    }));
+  }
+
+  // Dynamic persona quote mapping (REQ-4 Option b + Option a fallback)
+  const getPersonaQuote = (personaId: string, index: number) => {
+    // Attempt to map real MiroFish simulation actions
+    if (simulatedPosts[index]?.text) {
+      return simulatedPosts[index].text;
+    }
+    // Contextual fallback based on trend topic
+    const topic = trend.topic || trend.name || "this trend";
+    const fallbacks: Record<string, string> = {
+      early: `I'm already seeing initial chatter about ${topic} across specialized communities. Looks like a massive paradigm shift.`,
+      skeptic: `Is ${topic} actually a persistent shift or just fleeting research hype? I'll believe it when I see a commercial implementation.`,
+      casual: `Saw some people talking about ${topic} on my feed today. Kind of interesting but not sure if it matters yet.`,
+      amplifier: `The math and code checks out for ${topic}. We need to start building prototypes and sharing this before it goes mainstream!`,
+    };
+    return fallbacks[personaId] || "";
+  };
 
   return (
     <div className="min-h-screen bg-background text-text-primary">
@@ -271,26 +329,36 @@ export default function TrendDetail({ params }: { params: Promise<{ id: string }
               THE DATA SAYS
             </div>
             <h2 className="mt-2 text-2xl font-semibold">Built from history.</h2>
-            <div className="mt-4">
-              <Waveform
-                history={waveHistory}
-                prediction={wavePrediction}
-                height={220}
-                bandLabel="LIKELY RANGE"
-              />
-              <div
-                className="mt-4 inline-flex items-center gap-2 rounded-md border border-border bg-surface px-3 py-2 text-sm"
-                style={{ borderColor: "rgba(139,92,246,0.3)" }}
-              >
-                <span className="mono-label">PEAK ETA</span>
-                <span>
-                  Could peak in <strong>{peakDate}</strong>.
-                </span>
+            {forecast?.status === "insufficient_data" || comparison?.empirical_ensemble?.status === "insufficient_data" ? (
+              <div className="mt-6">
+                <EmptyStateConsole
+                  variant="gathering"
+                  title="Confidence Building"
+                  hint="Forecast available once more signal history accumulates."
+                />
               </div>
-              <div className="mt-3 text-sm text-text-secondary">
-                Confidence rating at {Math.round((trend.confidence || 0.85) * 100)}%.
+            ) : (
+              <div className="mt-4">
+                <Waveform
+                  history={waveHistory}
+                  prediction={wavePrediction}
+                  height={220}
+                  bandLabel="LIKELY RANGE"
+                />
+                <div
+                  className="mt-4 inline-flex items-center gap-2 rounded-md border border-border bg-surface px-3 py-2 text-sm"
+                  style={{ borderColor: "rgba(139,92,246,0.3)" }}
+                >
+                  <span className="mono-label">PEAK ETA</span>
+                  <span>
+                    Could peak in <strong>{peakDate}</strong>.
+                  </span>
+                </div>
+                <div className="mt-3 text-sm text-text-secondary">
+                  Confidence rating at {Math.round((trend.confidence || 0.85) * 100)}%.
+                </div>
               </div>
-            </div>
+            )}
           </ConsolePanel>
 
           <ConsolePanel label="METHOD B" className="p-8">
@@ -298,7 +366,11 @@ export default function TrendDetail({ params }: { params: Promise<{ id: string }
               PEOPLE WOULD SAY
             </div>
             <h2 className="mt-2 text-2xl font-semibold">A live rehearsal.</h2>
-            {simRun ? (
+            {simLoading ? (
+              <div className="mt-8 flex justify-center py-10">
+                <RadarLoader label="RUNNING AGENT SIMULATIONS..." />
+              </div>
+            ) : simRun ? (
               <>
                 <div className="mt-4 flex items-baseline gap-3">
                   <div className="font-mono text-3xl font-semibold text-text-primary">
@@ -325,7 +397,7 @@ export default function TrendDetail({ params }: { params: Promise<{ id: string }
                       />
                       <div className="flex items-center gap-2 pl-2">
                         <span className="font-mono text-[10px] tracking-wide text-text-muted">
-                          T+{p.timestamp || "00:00"}
+                          {p.timestamp}
                         </span>
                         <span className="text-xs font-semibold">{p.persona}</span>
                         <span className="mono-label">{p.handle || "chatter"}</span>
@@ -342,7 +414,7 @@ export default function TrendDetail({ params }: { params: Promise<{ id: string }
                   title="Simulation hasn't been run"
                   hint="See how the internet would react to this trend."
                 >
-                  <PrimaryButton onClick={() => setSimRun(true)}>Run the simulation</PrimaryButton>
+                  <PrimaryButton onClick={handleRunSimulation}>Run the simulation</PrimaryButton>
                 </EmptyStateConsole>
               </div>
             )}
@@ -377,43 +449,51 @@ export default function TrendDetail({ params }: { params: Promise<{ id: string }
           <div className="mono-label">SPREAD</div>
           <h2 className="mt-2 text-2xl font-semibold sm:text-3xl">Where it's spreading.</h2>
           <ConsolePanel label="COMMUNITY NETWORK" className="mt-6 p-8 pt-14">
-            <div className="grid grid-cols-1 gap-8 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-center">
-              <div className="flex items-center justify-center">
-                <RadarInstrument
-                  size="clamp(300px, 40vw, 480px)"
-                  blips={communityBlips}
-                  ringCount={4}
-                  sweepDuration={6}
-                  showLabels
-                  intensity="panel"
-                />
-              </div>
-              <div className="flex flex-col gap-3">
-                <div className="rounded-lg border border-border bg-surface p-4">
-                  <div className="mono-label" style={{ color: "var(--signal-trending)" }}>
-                    PRIMARY SOURCE
+            {communityNodes.length === 0 ? (
+              <EmptyStateConsole
+                variant="gathering"
+                title="Analysis Pending"
+                hint="Propagation mapping will populate as the signal spreads to more communities."
+              />
+            ) : (
+              <div className="grid grid-cols-1 gap-8 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-center">
+                <div className="flex items-center justify-center">
+                  <RadarInstrument
+                    size="clamp(300px, 40vw, 480px)"
+                    blips={communityBlips}
+                    ringCount={4}
+                    sweepDuration={6}
+                    showLabels
+                    intensity="panel"
+                  />
+                </div>
+                <div className="flex flex-col gap-6">
+                  <div className="rounded-lg border border-border bg-surface p-4">
+                    <div className="mono-label">PRIMARY SOURCE</div>
+                    <div className="mt-1 text-sm text-text-secondary">
+                      Signal is flowing primarily through{" "}
+                      <strong className="text-text-primary">
+                        {communityNodes[0]?.name || communityNodes[0]?.id || "Source"}
+                      </strong>
+                      .
+                    </div>
                   </div>
-                  <div className="mt-1 text-sm">
-                    Signal is flowing primarily through{" "}
-                    <strong>{trend.platforms?.[0] || "reddit"}</strong> — the most active channel
-                    intercepted for this trend.
+                  <div className="rounded-lg border border-border bg-surface p-4">
+                    <div className="mono-label">MOST INFLUENTIAL COMMUNITIES</div>
+                    <ul className="mt-2 flex flex-col gap-2 text-sm">
+                      {communityNodes.slice(0, 4).map((c: any) => (
+                        <li key={c.id || c.name} className="flex items-center justify-between">
+                          <span>{c.name || c.id}</span>
+                          <span className="font-mono text-xs text-text-secondary">
+                            {c.influence || c.weight || 60}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
                   </div>
                 </div>
-                <div className="rounded-lg border border-border bg-surface p-4">
-                  <div className="mono-label">MOST INFLUENTIAL COMMUNITES</div>
-                  <ul className="mt-2 flex flex-col gap-2 text-sm">
-                    {(propagation?.nodes || mockCommunities.slice(0, 4)).map((c: any) => (
-                      <li key={c.id || c.name} className="flex items-center justify-between">
-                        <span>{c.name || c.id}</span>
-                        <span className="font-mono text-xs text-text-secondary">
-                          {c.influence || c.weight || 60}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
               </div>
-            </div>
+            )}
           </ConsolePanel>
         </div>
 
@@ -447,7 +527,7 @@ export default function TrendDetail({ params }: { params: Promise<{ id: string }
                         <span className="text-sm font-semibold">{p.name}</span>
                       </div>
                       <div className="mt-4 italic text-sm text-text-primary">
-                        &ldquo;{p.quote}&rdquo;
+                        &ldquo;{getPersonaQuote(p.id, i)}&rdquo;
                       </div>
                       <div className="my-4 h-px w-full bg-border" />
                       <div className="text-xs text-text-secondary">{p.insight}</div>
